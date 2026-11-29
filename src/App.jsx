@@ -704,6 +704,7 @@ class App extends React.Component {
                     defaultOwnership={defaultOwnership}
                     lineupSet={activeId === 'lineup' ? buildLineupSet(rosterSlots) : undefined}
                     onSelect={activeId === 'lineup' ? this.addToRoster : null}
+                    searchDatabase={activeId === 'lineup'}
                 />
             </div>
         );

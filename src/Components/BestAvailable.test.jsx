@@ -453,3 +453,61 @@ describe('BestAvailable', () => {
         });
     });
 });
+
+describe('BestAvailable player database search', () => {
+    // Lineup only: a name search over the rank list, then matches from the
+    // whole loaded player database below it for someone the list leaves out.
+    // Tom Brady is unrostered and not in `entries`; Drew Brees is in both.
+    const renderSearchable = (overrides = {}) =>
+        renderBestAvailable({ searchDatabase: true, eligibleSlots: ['QB', 'WR'], onSelect: vi.fn(), ...overrides });
+
+    it('offers a player from the database who is not in the rank list, and adds them', async () => {
+        const onSelect = vi.fn();
+        renderSearchable({ onSelect });
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Search players' }), 'brady');
+
+        const others = screen.getByRole('list', { name: 'Other players' });
+        expect(within(others).getByText('Tom Brady')).toBeInTheDocument();
+        await userEvent.click(within(others).getByRole('button', { name: 'Add' }));
+        expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ player_id: '167' }));
+    });
+
+    it('keeps rank list players first and never repeats them among the database matches', async () => {
+        renderSearchable({ ownership: SHOW_EVERYONE });
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Search players' }), 'drew');
+
+        const [rankList] = screen.getAllByRole('list');
+        const others = screen.getByRole('list', { name: 'Other players' });
+        expect(within(rankList).getByText(OTHER_FREE_AGENT.name)).toBeInTheDocument();
+        expect(within(rankList).queryByText(FREE_AGENT.name)).not.toBeInTheDocument();
+        expect(within(others).queryByText(OTHER_FREE_AGENT.name)).not.toBeInTheDocument();
+        expect(within(others).getByText('Drew Allar')).toBeInTheDocument();
+    });
+
+    it('only offers database players who fit the slot being filled', async () => {
+        renderSearchable({ eligibleSlots: ['RB'] });
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Search players' }), 'brady');
+
+        expect(screen.queryByText('Tom Brady')).not.toBeInTheDocument();
+        expect(screen.getByText('No other players match that name for this slot.')).toBeInTheDocument();
+    });
+
+    it('waits for a few letters before searching the database', async () => {
+        renderSearchable();
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Search players' }), 'br');
+
+        expect(screen.queryByText('Not in this list')).not.toBeInTheDocument();
+    });
+
+    it('still searches every player when no rank list is selected', async () => {
+        renderSearchable({ entries: [] });
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Search players' }), 'brady');
+
+        expect(screen.getByText('Tom Brady')).toBeInTheDocument();
+    });
+
+    it('leaves the draft list without a search box', () => {
+        renderBestAvailable();
+        expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    });
+});
