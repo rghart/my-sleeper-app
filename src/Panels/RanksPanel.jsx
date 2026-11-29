@@ -112,11 +112,24 @@ const RanksPanel = ({
     myDisplayName,
     savedRankLists,
     updateSavedRankLists,
+    activeRankListId,
+    onActiveRankListChange,
 }) => {
     const defaultSelector = 'default';
     const [isNewRankList, setIsNewRankList] = useState(false);
     const [searchText, setSearchText] = useState('');
-    const [currentListVal, setCurrentListVal] = useState(defaultSelector);
+    // Starts on whatever list App says is loaded, so coming back to Ranks
+    // from Lineup or Draft keeps the selector on that list instead of
+    // dropping back to the placeholder while its players are still on screen.
+    const [currentListVal, setCurrentListVal] = useState(() =>
+        activeRankListId && savedRankLists?.[activeRankListId] ? activeRankListId : defaultSelector,
+    );
+    // Reported up so the Lineup and Draft switchers can name the list the
+    // session is using rather than calling it "Current list".
+    const activeListId = !isNewRankList && currentListVal !== defaultSelector ? currentListVal : null;
+    useEffect(() => {
+        onActiveRankListChange?.(activeListId);
+    }, [activeListId, onActiveRankListChange]);
     const [adp, setADP] = useState({});
     // `{}` rather than undefined: rows look values up unconditionally, and an
     // absent entry is exactly how a player the market has never priced — or a

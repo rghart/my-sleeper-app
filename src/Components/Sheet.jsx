@@ -64,6 +64,15 @@ const Sheet = ({ title, subtitle, onClose, triggerRef, centerOnDesktop = false, 
         if (control && event.currentTarget.contains(control)) {
             return;
         }
+        // React bubbles events through portals along the component tree, not
+        // the DOM. The rank-list switcher's Popover portals to `body`, so a tap
+        // on one of its rows reached this handler from outside the header,
+        // started a drag, and the pointer capture below swallowed the click -
+        // picking another list did nothing. Only a gesture that starts inside
+        // the header in the DOM is a drag.
+        if (!event.currentTarget.contains(event.target)) {
+            return;
+        }
         // A `centerOnDesktop` sheet is a centred panel above `md`, held there
         // by a translate of its own - dragging it would fight that transform
         // rather than move a sheet, and there is no bottom edge to drag it

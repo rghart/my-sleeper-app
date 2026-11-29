@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Sheet from './Sheet';
 
 // A minimal three-button body is enough to prove the Tab cycle wraps at both
@@ -193,5 +194,31 @@ describe('Sheet drag gesture', () => {
 
         // No drag ran, so nothing was dismissed by the gesture itself.
         expect(onClose).not.toHaveBeenCalled();
+    });
+    // The rank-list switcher's popover is portalled to body but still a child
+    // of the header in React's tree, so its pointer events bubble to the
+    // header's drag handler. Starting a drag there captured the pointer and
+    // ate the click: choosing another list did nothing.
+    it('does not start a drag from a portalled popover opened in the header', () => {
+        const onPick = vi.fn();
+        renderSheet({
+            headerAction: createPortal(
+                <div>
+                    <span onClick={onPick}>Superflex</span>
+                </div>,
+                document.body,
+            ),
+        });
+        const row = screen.getByText('Superflex');
+        const capture = vi.fn();
+        row.setPointerCapture = capture;
+        header().setPointerCapture = capture;
+
+        fireEvent.pointerDown(row, { clientY: 400, pointerId: 1 });
+        fireEvent.pointerMove(row, { clientY: 560, pointerId: 1 });
+        fireEvent.pointerUp(row, { clientY: 560, pointerId: 1 });
+
+        expect(capture).not.toHaveBeenCalled();
+        expect(panel().style.transform).toBe('');
     });
 });
