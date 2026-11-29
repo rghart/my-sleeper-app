@@ -24,6 +24,7 @@ const LineupPanel = ({
     clearLineup,
     savedRankLists,
     savedRankListsLoading,
+    activeRankListId,
     signedIn,
     lineupSet,
 }) => {
@@ -249,6 +250,7 @@ const LineupPanel = ({
                         <RankListSwitcher
                             savedRankLists={savedRankLists}
                             savedRankListsLoading={savedRankListsLoading}
+                            sessionListId={activeRankListId ?? null}
                             signedIn={signedIn}
                             rankListId={rankListId}
                             onSelect={setRankListId}

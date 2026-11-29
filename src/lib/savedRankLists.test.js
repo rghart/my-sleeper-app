@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { savedDateLabel, sortByMostRecent } from './savedRankLists.js';
+import { listNameFromFile, savedDateLabel, sortByMostRecent, uniqueListName } from './savedRankLists.js';
 
 describe('sortByMostRecent', () => {
     it('puts the newest save first and undated lists last, keeping their order', () => {
@@ -37,5 +37,26 @@ describe('savedDateLabel', () => {
 
     it('is null for a list saved before dates were recorded', () => {
         expect(savedDateLabel(undefined, NOW)).toBeNull();
+    });
+});
+
+describe('uniqueListName', () => {
+    const lists = { default: {}, my_ranks: {}, my_ranks_v2: {} };
+
+    it('keeps a name nobody has', () => {
+        expect(uniqueListName('Rookie Ranks', lists)).toBe('Rookie Ranks');
+    });
+
+    it('takes the next free version, comparing by saved key', () => {
+        expect(uniqueListName('My Ranks', lists)).toBe('My Ranks v3');
+        expect(uniqueListName('my-ranks', { my_ranks: {} })).toBe('my-ranks v2');
+    });
+});
+
+describe('listNameFromFile', () => {
+    it('drops the extension only', () => {
+        expect(listNameFromFile('2026 Rookie Ranks.csv')).toBe('2026 Rookie Ranks');
+        expect(listNameFromFile('ranks.v2.txt')).toBe('ranks.v2');
+        expect(listNameFromFile('ranks')).toBe('ranks');
     });
 });

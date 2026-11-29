@@ -21,7 +21,14 @@ import { asOfMillis, settingsLabel, toRankList } from '../lib/marketValues.js';
 import { agoLabel } from '../lib/relativeTime.js';
 import { positionClass } from './pickLabels.js';
 import { usePublishRankList } from '../RankList.jsx';
-import { savedDateLabel, sortByMostRecent } from '../lib/savedRankLists.js';
+import {
+    listNameFromFile,
+    routeNameFor,
+    savedDateLabel,
+    sortByMostRecent,
+    uniqueListName,
+} from '../lib/savedRankLists.js';
+import { MIN_NAME_LENGTH } from './SaveListSheet';
 const { APP_USERS, TYPE_PARAMS, DLF_ADP } = APP_DB_URLS;
 
 const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
@@ -105,11 +112,24 @@ const RanksPanel = ({
     myDisplayName,
     savedRankLists,
     updateSavedRankLists,
+    activeRankListId,
+    onActiveRankListChange,
 }) => {
     const defaultSelector = 'default';
     const [isNewRankList, setIsNewRankList] = useState(false);
     const [searchText, setSearchText] = useState('');
-    const [currentListVal, setCurrentListVal] = useState(defaultSelector);
+    // Starts on whatever list App says is loaded, so coming back to Ranks
+    // from Lineup or Draft keeps the selector on that list instead of
+    // dropping back to the placeholder while its players are still on screen.
+    const [currentListVal, setCurrentListVal] = useState(() =>
+        activeRankListId && savedRankLists?.[activeRankListId] ? activeRankListId : defaultSelector,
+    );
+    // Reported up so the Lineup and Draft switchers can name the list the
+    // session is using rather than calling it "Current list".
+    const activeListId = !isNewRankList && currentListVal !== defaultSelector ? currentListVal : null;
+    useEffect(() => {
+        onActiveRankListChange?.(activeListId);
+    }, [activeListId, onActiveRankListChange]);
     const [adp, setADP] = useState({});
     // `{}` rather than undefined: rows look values up unconditionally, and an
     // absent entry is exactly how a player the market has never priced — or a
@@ -139,6 +159,12 @@ const RanksPanel = ({
     // edits on the next keystroke.
     const [columnMap, setColumnMap] = useState(null);
     const [fileError, setFileError] = useState(null);
+    // The name the paste sheet saves the list under. Filled from the file's
+    // name when one is chosen, and editable (or clearable) before submitting.
+    const [listName, setListName] = useState('');
+    // Set when the save that rides along with Submit fails: the list is on
+    // screen but unsaved, and the header's Save pill is the way to retry.
+    const [saveError, setSaveError] = useState(null);
     // Held from the last import rather than fetched on mount: the settings and
     // the timestamp are only ever shown next to the import control, and
     // fetching 31KB of values to label a button nobody has pressed is work for
@@ -152,6 +178,7 @@ const RanksPanel = ({
     const saveButtonRef = useRef(null);
     const filtersChipRef = useRef(null);
     const fileInputRef = useRef(null);
+    const listNameRef = useRef(null);
 
     // Whether there is a player database to match a paste against. Derived
     // from the payload rather than passed as a flag, so "empty" and "not here
@@ -179,7 +206,10 @@ const RanksPanel = ({
         if (!file) return;
         const reader = new FileReader();
         reader.onerror = () => setFileError(`Couldn't read ${file.name}.`);
-        reader.onload = () => takeText(String(reader.result ?? ''));
+        reader.onload = () => {
+            takeText(String(reader.result ?? ''));
+            setListName(listNameFromFile(file.name));
+        };
         reader.readAsText(file);
     };
 
@@ -219,17 +249,33 @@ const RanksPanel = ({
         setShowPasteSheet(false);
     };
 
-    const startSearch = () => {
+    const trimmedListName = listName.trim();
+    // Saving needs an account and a name long enough to key on. Without
+    // either, Submit still loads the list - it just stays unsaved.
+    const willSave = signedIn && trimmedListName.length >= MIN_NAME_LENGTH;
+    const saveAsName = willSave ? uniqueListName(trimmedListName, savedRankLists) : null;
+
+    const startSearch = async () => {
+        const nameToSave = saveAsName;
         updateRankingPlayersIdsList([]);
         setCurrentListVal(defaultSelector);
         setIsNewRankList(true);
-        startLoad(searchText, columnMap);
+        setSaveError(null);
+        const loaded = startLoad(searchText, columnMap);
         setSearchText('');
         setColumnMap(null);
         setFileError(null);
+        setListName('');
         // The sheet has done its job once the list is in. Leaving it up hides
         // the list the paste just produced behind the thing that produced it.
         setShowPasteSheet(false);
+        if (!nameToSave) return;
+        const list = await loaded;
+        if (!list || list.length === 0) return;
+        const saved = await saveNewRankList(nameToSave, list);
+        if (!saved) {
+            setSaveError(`Couldn't save “${nameToSave}”. The list is loaded - tap Save to try again.`);
+        }
     };
 
     // savedRankLists is a prop now (lifted to App - see §6 of the redesign
@@ -261,15 +307,20 @@ const RanksPanel = ({
         return true;
     };
 
-    const saveNewRankList = async (prettyName) => {
-        const routeName = prettyName.replace(/([^A-Za-z0-9])/g, '_').toLowerCase();
+    // `list` is passed by the paste sheet, which saves the list it just built
+    // before that list has come back down as a prop. Any name already taken
+    // gets a version suffix rather than overwriting the list that holds it.
+    const saveNewRankList = async (requestedName, list = rankingPlayersIdsList) => {
+        const prettyName = uniqueListName(requestedName, savedRankLists);
+        const routeName = routeNameFor(prettyName);
         const saved = await putRankList(routeName, {
             pretty_name: prettyName,
             route_name: routeName,
-            rank_list: rankingPlayersIdsList,
+            rank_list: list,
             saved_at: Date.now(),
         });
         if (saved) {
+            setSaveError(null);
             // The pasted list stops being an unsaved one the moment it has a
             // name, and the panel (plus the top bar's pill) is scoped to it
             // from here on - same as picking it from the selector would.
@@ -528,6 +579,11 @@ const RanksPanel = ({
                                 to save: saved lists are per-account, so for
                                 anyone else this pill would open a sheet whose
                                 every action fails. */}
+                            {/* Saving a new list happens in the New list
+                                sheet now, so this pill is for managing a saved
+                                list (update, save as, delete) - and for an
+                                unsaved one, as the way to save a list that was
+                                loaded without a name or whose save failed. */}
                             {signedIn && rankingPlayersIdsList.length > 0 && (
                                 <button
                                     type="button"
@@ -539,7 +595,7 @@ const RanksPanel = ({
                                     }}
                                     className="border-line text-ink-muted rounded-full border px-3.5 py-2 text-[13px] font-semibold"
                                 >
-                                    Save
+                                    {showExistingListControls ? 'Edit' : 'Save'}
                                 </button>
                             )}
                             <button
@@ -559,6 +615,12 @@ const RanksPanel = ({
                             </button>
                         </div>
                     </div>
+
+                    {saveError && (
+                        <p role="alert" className="text-warn m-0 text-[13px]">
+                            {saveError}
+                        </p>
+                    )}
 
                     <div className="no-scrollbar flex flex-row gap-2 overflow-x-auto">
                         {POSITIONS.map((position) => (
@@ -743,6 +805,47 @@ const RanksPanel = ({
                                     you paste a CSV is not a thing to leave to
                                     a scroll gesture. */}
                                 <div className="bg-raised sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-2 px-4 pt-3 pb-4">
+                                    {signedIn && (
+                                        <div className="flex flex-col gap-1.5">
+                                            <label
+                                                htmlFor="new-list-name"
+                                                className="text-ink-dim m-0 font-mono text-[11px] tracking-[.08em]"
+                                            >
+                                                LIST NAME
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    id="new-list-name"
+                                                    ref={listNameRef}
+                                                    type="text"
+                                                    placeholder="2026 Rookie Ranks"
+                                                    value={listName}
+                                                    onChange={(event) => setListName(event.target.value)}
+                                                    className="border-line bg-raised-2 text-ink caret-ink-muted rounded-row w-full border p-3 pr-11 text-[14px]"
+                                                />
+                                                {listName && (
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Clear list name"
+                                                        onClick={() => {
+                                                            setListName('');
+                                                            listNameRef.current?.focus();
+                                                        }}
+                                                        className="text-ink-quiet hover:text-ink absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[18px]"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="text-ink-quiet m-0 font-mono text-[10px]">
+                                                {saveAsName && saveAsName !== trimmedListName
+                                                    ? `That name is taken, so this saves as “${saveAsName}”.`
+                                                    : trimmedListName.length > 0 && !willSave
+                                                      ? `At least ${MIN_NAME_LENGTH} characters to save.`
+                                                      : 'Saved as soon as the list loads. Leave empty to load without saving.'}
+                                            </p>
+                                        </div>
+                                    )}
                                     {/* Every line of a paste is matched against
                                         the player database and nothing else, so
                                         pasting without it reports the whole list
@@ -812,7 +915,7 @@ const RanksPanel = ({
                                         onClick={startSearch}
                                         className="bg-mine text-ground w-full rounded-full px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50"
                                     >
-                                        Submit
+                                        {willSave ? 'Save list' : 'Submit'}
                                     </button>
                                 </div>
                             </div>

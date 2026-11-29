@@ -42,6 +42,7 @@ const DraftPanel = ({
     updateDraftBoard,
     savedRankLists,
     savedRankListsLoading,
+    activeRankListId,
     signedIn,
 }) => {
     const { currentDraft, rosterData } = leagueData;
@@ -431,6 +432,7 @@ const DraftPanel = ({
                         <RankListSwitcher
                             savedRankLists={savedRankLists}
                             savedRankListsLoading={savedRankListsLoading}
+                            sessionListId={activeRankListId ?? null}
                             signedIn={signedIn}
                             rankListId={rankListId}
                             onSelect={setRankListId}
