@@ -511,3 +511,25 @@ describe('BestAvailable player database search', () => {
         expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     });
 });
+
+describe('BestAvailable search after an add', () => {
+    it('clears the search once a player is added', async () => {
+        render(
+            <BestAvailable
+                entries={entries}
+                playerInfo={playerInfo}
+                rosterInfo={rosterInfo}
+                myDisplayName={MY_DISPLAY_NAME}
+                eligibleSlots={['QB']}
+                onSelect={vi.fn()}
+                searchDatabase
+            />,
+        );
+        const search = screen.getByRole('searchbox', { name: 'Search players' });
+        await userEvent.type(search, 'brady');
+        await userEvent.click(
+            within(screen.getByRole('list', { name: 'Other players' })).getByRole('button', { name: 'Add' }),
+        );
+        expect(search).toHaveValue('');
+    });
+});

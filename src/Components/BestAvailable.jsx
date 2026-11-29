@@ -370,7 +370,12 @@ const BestAvailable = ({
                                     <button
                                         type="button"
                                         disabled={started}
-                                        onClick={() => onSelect(player)}
+                                        onClick={() => {
+                                            onSelect(player);
+                                            // The sheet moves on to the next open slot,
+                                            // so the name just found has done its job.
+                                            setQuery('');
+                                        }}
                                         className="bg-mine-chip text-mine shrink-0 rounded-full px-[11px] py-1.5 font-mono text-[11px] font-semibold disabled:opacity-50"
                                     >
                                         {started ? 'Started' : 'Add'}
@@ -483,9 +488,13 @@ const BestAvailable = ({
                             : 'Nothing in this list is left - widen FILTERS to see rostered players.'}
                 </p>
             )}
-            <ul className="flex flex-col gap-0.5 px-2 py-2.5">
-                {rows.map(({ entry, player }) => renderRow({ id: playerId(entry), player, ordinal: entry.ranking }))}
-            </ul>
+            {rows.length > 0 && (
+                <ul className="flex flex-col gap-0.5 px-2 py-2.5">
+                    {rows.map(({ entry, player }) =>
+                        renderRow({ id: playerId(entry), player, ordinal: entry.ranking }),
+                    )}
+                </ul>
+            )}
             {searchingDatabase && (
                 <div className="flex flex-col">
                     <p className="text-ink-quiet m-0 px-4 font-mono text-[11px] font-semibold tracking-[.08em] uppercase">
