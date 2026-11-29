@@ -299,6 +299,7 @@ const LineupPanel = ({
                         onOwnershipChange={setOwnership}
                         lineupSet={lineupSet}
                         onSelect={handleSelect}
+                        searchDatabase
                     />
                 </Sheet>
             )}
