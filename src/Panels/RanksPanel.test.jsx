@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RanksPanel from './RanksPanel';
 import { buildRosterInfo, decorateRosters } from '../lib/rosterInfo.js';
@@ -440,17 +440,85 @@ describe('RanksPanel saving a pasted list', () => {
         expect(calls).toHaveLength(0);
     });
 
-    it('leaves the paste sheet to pasting alone', async () => {
-        const user = userEvent.setup();
-        renderPanel({ signedIn: true });
-        writes();
+    // Naming happens where the list comes in now: the paste sheet carries
+    // the name field, and Submit saves the list it just built.
+    describe('naming the list in the paste sheet', () => {
+        const BUILT = [rankEntry(FREE_AGENT.id, 1)];
 
-        await openPasteSheet(user);
-        const sheet = screen.getByRole('dialog', { name: 'New list' });
+        it('fills the name from the chosen file, and clears it on request', async () => {
+            const user = userEvent.setup();
+            const { container } = renderPanel({ signedIn: true });
+            writes();
 
-        expect(within(sheet).getByPlaceholderText('Copy + Paste rankings here...')).toBeInTheDocument();
-        expect(within(sheet).queryByLabelText('LIST NAME')).toBeNull();
-        expect(within(sheet).queryByRole('button', { name: /Delete/ })).toBeNull();
+            await openPasteSheet(user);
+            const file = new File(["Ja'Marr Chase\nBijan Robinson"], '2026 Rookie Ranks.csv', { type: 'text/csv' });
+            await user.upload(container.querySelector('input[type="file"]'), file);
+
+            const name = await screen.findByDisplayValue('2026 Rookie Ranks');
+            expect(name).toHaveAttribute('id', 'new-list-name');
+            expect(screen.getByRole('button', { name: 'Save list' })).toBeEnabled();
+
+            await user.click(screen.getByRole('button', { name: 'Clear list name' }));
+            expect(screen.getByLabelText('LIST NAME')).toHaveValue('');
+            expect(screen.getByLabelText('LIST NAME')).toHaveFocus();
+            expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+        });
+
+        it('saves the built list under that name in the same step', async () => {
+            const user = userEvent.setup();
+            const startLoad = vi.fn().mockResolvedValue(BUILT);
+            const { updateSavedRankLists } = renderPanel({ signedIn: true, startLoad });
+            const calls = writes();
+
+            await openPasteSheet(user);
+            await user.type(screen.getByPlaceholderText('Copy + Paste rankings here...'), "Ja'Marr Chase");
+            await user.type(screen.getByLabelText('LIST NAME'), 'Rookie Ranks');
+            await user.click(screen.getByRole('button', { name: 'Save list' }));
+
+            await waitFor(() => expect(calls).toHaveLength(1));
+            expect(calls[0].url).toContain('test-uid/rookie_ranks');
+            expect(JSON.parse(calls[0].body)).toMatchObject({ pretty_name: 'Rookie Ranks', rank_list: BUILT });
+            expect(updateSavedRankLists).toHaveBeenCalledTimes(1);
+        });
+
+        it('adds v2 to a name a saved list already has, and says so first', async () => {
+            const user = userEvent.setup();
+            const startLoad = vi.fn().mockResolvedValue(BUILT);
+            renderPanel({ signedIn: true, startLoad, savedRankLists });
+            const calls = writes();
+
+            await openPasteSheet(user);
+            await user.type(screen.getByPlaceholderText('Copy + Paste rankings here...'), "Ja'Marr Chase");
+            await user.type(screen.getByLabelText('LIST NAME'), 'My Rankings');
+            expect(screen.getByText(/saves as “My Rankings v2”/)).toBeInTheDocument();
+            await user.click(screen.getByRole('button', { name: 'Save list' }));
+
+            await waitFor(() => expect(calls).toHaveLength(1));
+            expect(calls[0].url).toContain('test-uid/my_rankings_v2');
+            expect(JSON.parse(calls[0].body)).toMatchObject({ pretty_name: 'My Rankings v2' });
+        });
+
+        it('loads without saving when the name is left empty', async () => {
+            const user = userEvent.setup();
+            const startLoad = vi.fn().mockResolvedValue(BUILT);
+            renderPanel({ signedIn: true, startLoad });
+            const calls = writes();
+
+            await openPasteSheet(user);
+            await user.type(screen.getByPlaceholderText('Copy + Paste rankings here...'), "Ja'Marr Chase");
+            await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+            expect(startLoad).toHaveBeenCalled();
+            expect(calls).toHaveLength(0);
+        });
+
+        it('shows no name field to anyone signed out', async () => {
+            const user = userEvent.setup();
+            renderPanel({ signedIn: false });
+
+            await openPasteSheet(user);
+            expect(screen.queryByLabelText('LIST NAME')).toBeNull();
+        });
     });
 });
 
