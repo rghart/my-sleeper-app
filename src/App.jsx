@@ -526,24 +526,30 @@ class App extends React.Component {
     // `columnMap` is the mapping the paste sheet confirmed for a list that
     // arrived as a table, or null for a plain one-per-line list. It rides
     // through unread - only createRankings knows what is in it.
-    startLoad = (searchText, columnMap = null) => {
-        this.setState(
-            {
-                loading: LOADING.RANKS_PANEL,
-            },
-            () => setTimeout(() => this.updateRankings(searchText, columnMap), 0),
-        );
-    };
+    // Resolves with the list it built once it is in state, so the paste sheet
+    // can save it under the name it was given in the same step.
+    startLoad = (searchText, columnMap = null) =>
+        new Promise((resolve) => {
+            this.setState(
+                {
+                    loading: LOADING.RANKS_PANEL,
+                },
+                () => setTimeout(() => this.updateRankings(searchText, columnMap, resolve), 0),
+            );
+        });
 
-    updateRankings = (searchText, columnMap = null) => {
+    updateRankings = (searchText, columnMap = null, onDone = () => {}) => {
         const { playerInfo } = this.state;
         const [searchResultsArray, notFoundPlayers] = createRankings(searchText, playerInfo, columnMap);
 
-        this.setState({
-            rankingPlayersIdsList: searchResultsArray,
-            loading: LOADING.NONE,
-            notFoundPlayers: notFoundPlayers,
-        });
+        this.setState(
+            {
+                rankingPlayersIdsList: searchResultsArray,
+                loading: LOADING.NONE,
+                notFoundPlayers: notFoundPlayers,
+            },
+            () => onDone(searchResultsArray),
+        );
     };
 
     updatePlayerId = (searchData, deleting) => {
