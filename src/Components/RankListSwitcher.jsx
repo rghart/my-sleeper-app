@@ -19,7 +19,8 @@ const RankListSwitcher = ({
     onSelect,
     onPasteNew,
     sessionCount,
-    sessionLabel = 'Current list',
+    sessionListId = null,
+    sessionLabel = 'Unsaved list',
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const buttonRef = useRef(null);
@@ -34,10 +35,30 @@ const RankListSwitcher = ({
         Object.values(savedRankLists || {}).filter((list) => list.route_name !== DEFAULT_ROUTE_NAME),
     );
 
-    const currentLabel = rankListId ? (savedRankLists?.[rankListId]?.pretty_name ?? sessionLabel) : sessionLabel;
+    // `sessionListId` is the saved list the live session list was loaded from
+    // (or saved as), or null when the session list has no name. When it has
+    // one, the session list *is* that saved list: there is no separate
+    // "Current list" row, and that list's own row is the one highlighted.
+    const sessionList = sessionListId ? savedRankLists?.[sessionListId] : null;
+    const hasNamedSession = Boolean(sessionList);
+    const selectedId = rankListId ?? (hasNamedSession ? sessionListId : null);
+    // Only an unsaved paste still needs a row of its own - otherwise there is
+    // nothing to pick it by.
+    const showSessionRow = !hasNamedSession && sessionCount > 0;
+    const emptyLabel = 'Choose a list';
+
+    let currentLabel;
+    if (selectedId) {
+        currentLabel = savedRankLists?.[selectedId]?.pretty_name ?? sessionLabel;
+    } else {
+        currentLabel = sessionCount > 0 ? sessionLabel : emptyLabel;
+    }
 
     const select = (id) => {
-        onSelect(id);
+        // Picking the list the session is already using goes back to the
+        // live session copy rather than the saved snapshot, so edits made on
+        // Ranks since loading it still count here.
+        onSelect(hasNamedSession && id === sessionListId ? null : id);
         setIsOpen(false);
     };
 
@@ -81,17 +102,19 @@ const RankListSwitcher = ({
                 copy of the outside-click/Escape dance to fold into it. */}
             {isOpen && (
                 <Popover triggerRef={buttonRef} onClose={() => setIsOpen(false)} label="Choose rank list" width={236}>
-                    <button
-                        type="button"
-                        onClick={() => select(null)}
-                        className="flex w-full items-center gap-2.5 rounded-lg p-2.5 text-left"
-                    >
-                        <span className={rowDotClass(rankListId === null)} />
-                        <span className="flex min-w-0 flex-col">
-                            <span className={rowNameClass(rankListId === null)}>{sessionLabel}</span>
-                            <span className="text-ink-quiet font-mono text-[10px]">{sessionCount} players</span>
-                        </span>
-                    </button>
+                    {showSessionRow && (
+                        <button
+                            type="button"
+                            onClick={() => select(null)}
+                            className="flex w-full items-center gap-2.5 rounded-lg p-2.5 text-left"
+                        >
+                            <span className={rowDotClass(selectedId === null)} />
+                            <span className="flex min-w-0 flex-col">
+                                <span className={rowNameClass(selectedId === null)}>{sessionLabel}</span>
+                                <span className="text-ink-quiet font-mono text-[10px]">{sessionCount} players</span>
+                            </span>
+                        </button>
+                    )}
                     {signedIn && savedRankListsLoading && (
                         <p className="text-ink-dim m-0 px-2.5 py-2 font-mono text-[10px]">Loading your lists…</p>
                     )}
@@ -99,20 +122,25 @@ const RankListSwitcher = ({
                         !savedRankListsLoading &&
                         savedEntries.map((list) => {
                             const date = savedDateLabel(list.saved_at);
+                            const active = selectedId === list.route_name;
+                            // The list in use shows the live session's count,
+                            // which can differ from the saved copy's.
+                            const count = active && rankListId === null ? sessionCount : (list.rank_list || []).length;
                             return (
                                 <button
                                     key={list.route_name}
                                     type="button"
+                                    aria-current={active ? 'true' : undefined}
                                     onClick={() => select(list.route_name)}
-                                    className="flex w-full items-center gap-2.5 rounded-lg p-2.5 text-left"
+                                    className={`flex w-full items-center gap-2.5 rounded-lg p-2.5 text-left ${
+                                        active ? 'bg-mine-chip' : ''
+                                    }`}
                                 >
-                                    <span className={rowDotClass(rankListId === list.route_name)} />
+                                    <span className={rowDotClass(active)} />
                                     <span className="flex min-w-0 flex-col">
-                                        <span className={rowNameClass(rankListId === list.route_name)}>
-                                            {list.pretty_name}
-                                        </span>
+                                        <span className={rowNameClass(active)}>{list.pretty_name}</span>
                                         <span className="text-ink-quiet font-mono text-[10px]">
-                                            {(list.rank_list || []).length} players
+                                            {count} players
                                             {date && ` · ${date}`}
                                         </span>
                                     </span>

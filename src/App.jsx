@@ -141,6 +141,12 @@ class App extends React.Component {
         myDisplayName: null,
         savedRankLists: DEFAULT_SAVED_RANK_LISTS,
         savedRankListsLoading: false,
+        // The saved list (its key in savedRankLists) that rankingPlayersIdsList
+        // was loaded from or last saved as, or null for an unsaved paste or
+        // nothing at all. Owned here rather than read off RankList's context
+        // because RanksPanel unmounts when another section is shown, and the
+        // Lineup and Draft switchers are exactly the screens that need it.
+        activeRankListId: null,
     };
 
     selectRosterInfo = memoizeRosterInfo();
@@ -292,6 +298,10 @@ class App extends React.Component {
         this.setState((prevState) => ({
             savedRankLists: typeof updater === 'function' ? updater(prevState.savedRankLists) : updater,
         }));
+    };
+
+    setActiveRankListId = (activeRankListId) => {
+        this.setState({ activeRankListId });
     };
 
     // The whole load chain, from player database through to a built draft
@@ -645,7 +655,7 @@ class App extends React.Component {
         if (await signOutUser()) {
             // accountSyncFailed described the signed-in user's saved copy, so
             // it stops applying the moment there is no signed-in user.
-            this.setState({ rankingPlayersIdsList: [], accountSyncFailed: false });
+            this.setState({ rankingPlayersIdsList: [], activeRankListId: null, accountSyncFailed: false });
         }
     };
 
@@ -725,6 +735,7 @@ class App extends React.Component {
             myDisplayName,
             savedRankLists,
             savedRankListsLoading,
+            activeRankListId,
             season,
             sleeperAccount,
             accountResolved,
@@ -785,6 +796,8 @@ class App extends React.Component {
                 savedRankLists={savedRankLists}
                 savedRankListsLoading={savedRankListsLoading}
                 updateSavedRankLists={this.updateSavedRankLists}
+                activeRankListId={activeRankListId}
+                onActiveRankListChange={this.setActiveRankListId}
             />
         );
         return (
@@ -910,6 +923,7 @@ class App extends React.Component {
                                             clearLineup={this.clearLineup}
                                             savedRankLists={savedRankLists}
                                             savedRankListsLoading={savedRankListsLoading}
+                                            activeRankListId={activeRankListId}
                                             signedIn={signedIn}
                                             lineupSet={lineupSet}
                                         />

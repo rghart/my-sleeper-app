@@ -19,6 +19,7 @@ const LeaguePanel = ({
     clearLineup,
     savedRankLists,
     savedRankListsLoading,
+    activeRankListId,
     signedIn,
     lineupSet,
     view,
@@ -48,6 +49,7 @@ const LeaguePanel = ({
                             clearLineup={clearLineup}
                             savedRankLists={savedRankLists}
                             savedRankListsLoading={savedRankListsLoading}
+                            activeRankListId={activeRankListId}
                             signedIn={signedIn}
                             lineupSet={lineupSet}
                         />
@@ -63,6 +65,7 @@ const LeaguePanel = ({
                             updateDraftBoard={updateDraftBoard}
                             savedRankLists={savedRankLists}
                             savedRankListsLoading={savedRankListsLoading}
+                            activeRankListId={activeRankListId}
                             signedIn={signedIn}
                         />
                     )}

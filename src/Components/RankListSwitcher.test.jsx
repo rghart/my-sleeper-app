@@ -64,7 +64,8 @@ describe('RankListSwitcher', () => {
         const { onSelect } = renderSwitcher();
 
         const popover = await open(user);
-        expect(within(popover).getByText('Current list')).toBeVisible();
+        // An unnamed session list is the only one that still needs its own row.
+        expect(within(popover).getByText('Unsaved list')).toBeVisible();
         expect(within(popover).getByText('12 players')).toBeVisible();
         expect(within(popover).getByText('My Rankings')).toBeVisible();
         // The placeholder entry is RanksPanel's "nothing selected", not a list.
@@ -73,6 +74,42 @@ describe('RankListSwitcher', () => {
         await user.click(within(popover).getByText('Superflex'));
         expect(onSelect).toHaveBeenCalledWith('superflex');
         expect(screen.queryByRole('dialog', { name: 'Choose rank list' })).toBeNull();
+    });
+
+    it('names the list in use instead of "Current list", and highlights its row', async () => {
+        const user = userEvent.setup();
+        const { onSelect } = renderSwitcher({ sessionListId: 'my_rankings', sessionCount: 4 });
+
+        expect(screen.getByRole('button', { name: 'Rank list: My Rankings' })).toBeVisible();
+        const popover = await open(user);
+        expect(within(popover).queryByText('Current list')).toBeNull();
+        expect(within(popover).queryByText('Unsaved list')).toBeNull();
+        const active = within(popover).getByRole('button', { current: true });
+        expect(active).toHaveTextContent('My Rankings');
+        // The live session's count, not the saved copy's three.
+        expect(active).toHaveTextContent('4 players');
+
+        // Choosing the list in use keeps reading the live session copy.
+        await user.click(active);
+        expect(onSelect).toHaveBeenCalledWith(null);
+    });
+
+    it('highlights a different saved list once one is chosen', async () => {
+        const user = userEvent.setup();
+        renderSwitcher({ sessionListId: 'my_rankings', rankListId: 'superflex' });
+
+        expect(screen.getByRole('button', { name: 'Rank list: Superflex' })).toBeVisible();
+        const popover = await open(user);
+        expect(within(popover).getByRole('button', { current: true })).toHaveTextContent('Superflex');
+    });
+
+    it('asks for a list when nothing is loaded', async () => {
+        const user = userEvent.setup();
+        renderSwitcher({ sessionCount: 0 });
+
+        expect(screen.getByRole('button', { name: 'Rank list: Choose a list' })).toBeVisible();
+        const popover = await open(user);
+        expect(within(popover).queryByText('Unsaved list')).toBeNull();
     });
 
     it('closes on Escape and on a click outside it', async () => {
