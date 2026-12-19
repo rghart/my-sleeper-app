@@ -20,7 +20,6 @@ import {
     fetchLeagueBundle,
     fetchLeagueSeason,
     fetchTeamsThatHavePlayed,
-    fetchPlayerData,
     fetchSleeperUser,
     fetchTradedDraftPicks,
     fetchUserLeagues,
@@ -41,6 +40,7 @@ import { addPlayerToRoster, autoSetLineup, clearLineup, removePlayerFromLineup, 
 import { buildLineupSet, memoizeRosterInfo } from './lib/rosterInfo.js';
 import { resolveMyDisplayName } from './lib/sleeper.js';
 import { checkErrors } from './lib/http.js';
+import { downloadPlayerDatabase, loadPlayerDatabase } from './lib/playerDatabase.js';
 import { auth } from './firebase.js';
 import APP_DB_URLS from './urls.js';
 import ConnectSleeper from './Components/ConnectSleeper';
@@ -152,6 +152,12 @@ class App extends React.Component {
     selectRosterInfo = memoizeRosterInfo();
 
     componentDidMount() {
+        // Started before anything else, not after sign-in: the player database
+        // needs no account, and it is the biggest download the app makes.
+        // Waiting for Firebase auth and the account lookup before even asking
+        // for it put both of those in front of it on every open.
+        this.playerInfoLoad = this.startPlayerInfoLoad();
+
         this.unsubscribeAuth = observeAuthState(async (user) => {
             if (!user) {
                 signInAnonymous();
@@ -254,6 +260,7 @@ class App extends React.Component {
     }
 
     componentWillUnmount() {
+        this.unmounted = true;
         this.unsubscribeAuth();
     }
 
@@ -304,41 +311,65 @@ class App extends React.Component {
         this.setState({ activeRankListId });
     };
 
-    // The whole load chain, from player database through to a built draft
-    // board. Each step passes its result to the next as an argument instead of
+    // The player database load, kicked off once at mount. Resolves to the
+    // database (or undefined if it could not be had) and records the outcome
+    // in state either way. With a copy saved from an earlier visit this
+    // resolves almost at once, and a fresher copy, if the background refresh
+    // finds one, replaces it in state when it lands.
+    startPlayerInfoLoad = () =>
+        loadPlayerDatabase({
+            onUpdate: (playerInfo) => {
+                if (!this.unmounted) this.setState({ playerInfo, playerInfoFailed: false });
+            },
+        }).then((playerInfo) => {
+            if (this.unmounted) return playerInfo;
+            if (playerInfo) {
+                this.setState({ playerInfo, playerInfoFailed: false });
+            } else {
+                // Recorded rather than shrugged off. The board does degrade
+                // cleanly without the player database, but a pasted rank list
+                // is matched against this and nothing else: without it every
+                // line comes back unmatched, and the miss list says the file
+                // is at fault when the truth is that a request failed. The
+                // panel cannot tell the difference unless it is told.
+                this.setState({ playerInfoFailed: true });
+            }
+            return playerInfo;
+        });
+
+    // The whole load chain, from league list through to a built draft board.
+    // Each step passes its result to the next as an argument instead of
     // writing it to state and reading it back: #96 and #98 were both a read of
     // a value that had not settled, and neither is expressible in this shape.
+    //
+    // The player database is not a step in this chain any more. It used to be
+    // the first one, so every Sleeper request below waited on the slowest
+    // download in the app; now the two run side by side, and the league only
+    // needs the database for a diagnostic, which waits for it separately.
     loadEverything = async (sleeperAccount) => {
-        const playerInfo = await fetchPlayerData();
-        if (playerInfo) {
-            this.setState({ playerInfo, playerInfoFailed: false });
-        } else {
-            // Recorded rather than shrugged off. The board does degrade
-            // cleanly without the player database, which is why this used to
-            // be a bare `if`, but a pasted rank list is matched against this
-            // and nothing else: without it every line comes back unmatched,
-            // and the miss list says the file is at fault when the truth is
-            // that a request failed. The panel cannot tell the difference
-            // unless it is told.
-            this.setState({ playerInfoFailed: true });
-        }
-        await this.loadLeague(playerInfo || this.state.playerInfo, sleeperAccount);
+        const playerInfoLoad = this.playerInfoLoad || (this.playerInfoLoad = this.startPlayerInfoLoad());
+        await this.loadLeague(playerInfoLoad, sleeperAccount);
     };
 
-    // The player database on its own. `retryLeagueLoad` deliberately does not
-    // refetch it - there it is in memory and is not what failed - and this is
-    // the opposite case, where it is the only thing that failed. Resolves to
-    // whether it worked so the caller can say so.
+    // The player database on its own, straight from the network. `retryLeagueLoad`
+    // deliberately does not refetch it - there it is in memory and is not what
+    // failed - and this is the opposite case, where it is the only thing that
+    // failed. Automatic retries have already run by the time anyone can press
+    // this, so it is a last resort rather than the usual way through. Resolves
+    // to whether it worked.
     retryPlayerInfo = async () => {
-        const playerInfo = await fetchPlayerData();
-        this.setState(playerInfo ? { playerInfo, playerInfoFailed: false } : { playerInfoFailed: true });
-        return Boolean(playerInfo);
+        const fresh = await downloadPlayerDatabase();
+        this.setState(fresh ? { playerInfo: fresh.data, playerInfoFailed: false } : { playerInfoFailed: true });
+        return Boolean(fresh);
     };
 
     // `playerInfo` is a parameter rather than a state read for the same
-    // reason: on the very first load the setState above has not necessarily
-    // flushed, and warnAboutMissingRosterPlayers would compare rosters against
-    // an empty database and warn about every player in the league.
+    // reason: on the very first load the database's setState has not
+    // necessarily flushed, and warnAboutMissingRosterPlayers would compare
+    // rosters against an empty database and warn about every player in the
+    // league. It may be the database or a promise of it - on the first load
+    // it is still downloading while the league loads, and the diagnostic
+    // waits for it rather than holding the league up.
     loadLeague = async (playerInfo, sleeperAccount = this.state.sleeperAccount) => {
         // Nothing to load without an account, and this is not a failure: it is
         // the connect screen's state, which render() picks up from
@@ -374,7 +405,7 @@ class App extends React.Component {
             return;
         }
 
-        this.warnAboutMissingRosterPlayers(leagueData.rosterData, playerInfo);
+        Promise.resolve(playerInfo).then((info) => this.warnAboutMissingRosterPlayers(leagueData.rosterData, info));
         this.setState({
             season,
             leagueID,
@@ -466,6 +497,9 @@ class App extends React.Component {
     // that isn't in the player DB is usually a retired player that was removed
     // from it. Purely informational - it doesn't affect what gets rendered.
     warnAboutMissingRosterPlayers = (rosterData, playerInfo) => {
+        // No database (the load failed) is not a reason to warn about every
+        // player in the league - the failure is already reported on its own.
+        if (!playerInfo || Object.keys(playerInfo).length === 0) return;
         rosterData.forEach((roster) => {
             (roster.players || []).forEach((player) => {
                 if (!playerInfo[player]) {

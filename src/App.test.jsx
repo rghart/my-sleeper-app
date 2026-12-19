@@ -25,6 +25,18 @@ vi.mock('./firebase.js', () => ({
     googleProvider: {},
 }));
 
+// The player database retries a failed download on its own, waiting a second
+// and then three between attempts. Real waits would only slow these tests
+// down, so the retries still happen here but back to back.
+vi.mock('./lib/playerDatabase.js', async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        loadPlayerDatabase: (options = {}) => actual.loadPlayerDatabase({ ...options, retryDelaysMs: [0, 0] }),
+        downloadPlayerDatabase: (options = {}) => actual.downloadPlayerDatabase({ ...options, retryDelaysMs: [0, 0] }),
+    };
+});
+
 const authMockState = vi.hoisted(() => ({ unsubscribe: null, callback: null, user: null }));
 
 // The user the observer reports. Overridable per test because the app now
@@ -68,7 +80,15 @@ const SOURCE_PILL = `Draft source: …${DRAFT_ID.slice(-4)}`;
 // 'ryangh' to 'Free Agent'.
 const SWAPPED_PLAYER = { id: '13274', name: 'Germie Bernard' };
 
-const jsonResponse = (data) => Promise.resolve({ ok: true, statusText: 'OK', json: () => Promise.resolve(data) });
+const jsonResponse = (data) =>
+    Promise.resolve({
+        ok: true,
+        statusText: 'OK',
+        json: () => Promise.resolve(data),
+        // The player database is read as text, so a refresh that brings back
+        // the same players can be told apart with one comparison.
+        text: () => Promise.resolve(JSON.stringify(data)),
+    });
 
 function mockFetch(url) {
     if (url.includes('latest_update_attempt')) {
@@ -663,6 +683,9 @@ describe('App', () => {
         await user.click(screen.getAllByRole('button', { name: 'Ranks' })[0]);
         await user.click(screen.getByRole('button', { name: 'New list' }));
 
+        // The league no longer waits for the player database, so the board can
+        // be up while the database's own retries are still running out.
+        expect(await screen.findByText(/Couldn.t load the player database/i)).toBeTruthy();
         expect(screen.getByRole('status')).toHaveTextContent(/Couldn.t load the player database/i);
         expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 
