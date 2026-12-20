@@ -40,7 +40,7 @@ import { addPlayerToRoster, autoSetLineup, clearLineup, removePlayerFromLineup, 
 import { buildLineupSet, memoizeRosterInfo } from './lib/rosterInfo.js';
 import { resolveMyDisplayName } from './lib/sleeper.js';
 import { checkErrors } from './lib/http.js';
-import { downloadPlayerDatabase, loadPlayerDatabase } from './lib/playerDatabase.js';
+import { downloadPlayerDatabase } from './lib/playerDatabase.js';
 import { auth } from './firebase.js';
 import APP_DB_URLS from './urls.js';
 import ConnectSleeper from './Components/ConnectSleeper';
@@ -312,16 +312,11 @@ class App extends React.Component {
     };
 
     // The player database load, kicked off once at mount. Resolves to the
-    // database (or undefined if it could not be had) and records the outcome
-    // in state either way. With a copy saved from an earlier visit this
-    // resolves almost at once, and a fresher copy, if the background refresh
-    // finds one, replaces it in state when it lands.
+    // database (or undefined if it could not be had, retries included) and
+    // records the outcome in state either way.
     startPlayerInfoLoad = () =>
-        loadPlayerDatabase({
-            onUpdate: (playerInfo) => {
-                if (!this.unmounted) this.setState({ playerInfo, playerInfoFailed: false });
-            },
-        }).then((playerInfo) => {
+        downloadPlayerDatabase().then((fresh) => {
+            const playerInfo = fresh?.data;
             if (this.unmounted) return playerInfo;
             if (playerInfo) {
                 this.setState({ playerInfo, playerInfoFailed: false });

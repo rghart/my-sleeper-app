@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { downloadPlayerDatabase, loadPlayerDatabase } from './playerDatabase.js';
+import { downloadPlayerDatabase } from './playerDatabase.js';
 
 const PLAYERS = { 4046: { player_id: '4046', search_last_name: 'mahomes' } };
 
@@ -82,83 +82,6 @@ describe('playerDatabase', () => {
             const result = await downloadPlayerDatabase({ timeoutMs: 10, retryDelaysMs: [0] });
             expect(result.data).toMatchObject(PLAYERS);
             expect(global.fetch).toHaveBeenCalledTimes(2);
-        });
-    });
-
-    // The test environment has no IndexedDB, so these cover the no-cache path:
-    // the app must behave exactly as it did before caching existed.
-    describe('loadPlayerDatabase without a cache', () => {
-        it('resolves to the downloaded database', async () => {
-            global.fetch = vi.fn(() => textResponse(PLAYERS));
-            expect(await loadPlayerDatabase(NO_WAIT)).toMatchObject(PLAYERS);
-        });
-
-        it('resolves to undefined when the download fails', async () => {
-            global.fetch = vi.fn(() => Promise.reject(new Error('offline')));
-            await expect(loadPlayerDatabase(NO_WAIT)).resolves.toBeUndefined();
-        });
-    });
-
-    describe('loadPlayerDatabase with a cached copy', () => {
-        const memoryCache = (text) => ({
-            read: vi.fn(() => Promise.resolve(text === undefined ? undefined : { text, savedAt: 0 })),
-            write: vi.fn(() => Promise.resolve()),
-        });
-        const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-        it('resolves to the cached copy without waiting for the network', async () => {
-            let finishDownload;
-            global.fetch = vi.fn(() => new Promise((resolve) => (finishDownload = resolve)));
-            const cache = memoryCache(JSON.stringify(PLAYERS));
-
-            expect(await loadPlayerDatabase({ cache, ...NO_WAIT })).toMatchObject(PLAYERS);
-            finishDownload(textResponse(PLAYERS));
-        });
-
-        it('hands over a fresh copy when the refresh brings back something different', async () => {
-            const updated = { 4046: { player_id: '4046', search_last_name: 'mahomes', injury_status: 'Q' } };
-            global.fetch = vi.fn(() => textResponse(updated));
-            const cache = memoryCache(JSON.stringify(PLAYERS));
-            const onUpdate = vi.fn();
-
-            await loadPlayerDatabase({ cache, onUpdate, ...NO_WAIT });
-            await flush();
-            await flush();
-
-            expect(onUpdate).toHaveBeenCalledWith(updated);
-            expect(cache.write).toHaveBeenCalledWith(JSON.stringify(updated));
-        });
-
-        // Most refreshes find nothing new. Handing the app an identical but new
-        // object would re-render every panel that reads the database for nothing.
-        it('stays quiet when the refresh brings back the same players', async () => {
-            global.fetch = vi.fn(() => textResponse(PLAYERS));
-            const cache = memoryCache(JSON.stringify(PLAYERS));
-            const onUpdate = vi.fn();
-
-            await loadPlayerDatabase({ cache, onUpdate, ...NO_WAIT });
-            await flush();
-            await flush();
-
-            expect(onUpdate).not.toHaveBeenCalled();
-            expect(cache.write).not.toHaveBeenCalled();
-        });
-
-        it('keeps the cached copy when the refresh fails', async () => {
-            global.fetch = vi.fn(() => Promise.reject(new Error('offline')));
-            const cache = memoryCache(JSON.stringify(PLAYERS));
-            const onUpdate = vi.fn();
-
-            expect(await loadPlayerDatabase({ cache, onUpdate, ...NO_WAIT })).toMatchObject(PLAYERS);
-            await flush();
-            expect(onUpdate).not.toHaveBeenCalled();
-        });
-
-        it('ignores an unreadable cached copy and downloads instead', async () => {
-            global.fetch = vi.fn(() => textResponse(PLAYERS));
-            const cache = memoryCache('not json');
-            expect(await loadPlayerDatabase({ cache, ...NO_WAIT })).toMatchObject(PLAYERS);
-            expect(cache.write).toHaveBeenCalledWith(JSON.stringify(PLAYERS));
         });
     });
 });

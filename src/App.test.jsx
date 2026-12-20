@@ -32,7 +32,6 @@ vi.mock('./lib/playerDatabase.js', async (importOriginal) => {
     const actual = await importOriginal();
     return {
         ...actual,
-        loadPlayerDatabase: (options = {}) => actual.loadPlayerDatabase({ ...options, retryDelaysMs: [0, 0] }),
         downloadPlayerDatabase: (options = {}) => actual.downloadPlayerDatabase({ ...options, retryDelaysMs: [0, 0] }),
     };
 });
@@ -85,8 +84,8 @@ const jsonResponse = (data) =>
         ok: true,
         statusText: 'OK',
         json: () => Promise.resolve(data),
-        // The player database is read as text, so a refresh that brings back
-        // the same players can be told apart with one comparison.
+        // The player database is read as text and parsed by the app, so a
+        // truncated body can be caught as a failure.
         text: () => Promise.resolve(JSON.stringify(data)),
     });
 
