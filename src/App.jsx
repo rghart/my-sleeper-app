@@ -157,6 +157,9 @@ class App extends React.Component {
         // Waiting for Firebase auth and the account lookup before even asking
         // for it put both of those in front of it on every open.
         this.playerInfoLoad = this.startPlayerInfoLoad();
+        // Same reasoning: which season it is does not depend on who is asking,
+        // and every league request waits on the answer.
+        this.seasonLoad = fetchLeagueSeason();
 
         this.unsubscribeAuth = observeAuthState(async (user) => {
             if (!user) {
@@ -374,7 +377,7 @@ class App extends React.Component {
             return;
         }
 
-        const season = this.state.season || (await fetchLeagueSeason());
+        const season = this.state.season || (await (this.seasonLoad || fetchLeagueSeason()));
         const leagueID = this.state.leagueID || (await this.chooseLeague(sleeperAccount, season));
         // Three outcomes, and they must not be collapsed: a league to open, a
         // Sleeper account genuinely in no leagues, and a failed request.
@@ -432,8 +435,7 @@ class App extends React.Component {
 
     loadDraft = async (leagueData) => {
         const draftId = leagueData.currentLeagueDrafts[0].draft_id;
-        const tradedDraftPicks = await fetchTradedDraftPicks(draftId);
-        const draftData = await fetchDraft(draftId);
+        const [tradedDraftPicks, draftData] = await Promise.all([fetchTradedDraftPicks(draftId), fetchDraft(draftId)]);
 
         // fetchDraft resolves to undefined on failure and DraftPanel reads
         // currentDraft.draft_id unconditionally, so currentDraft has to stay a
@@ -873,6 +875,12 @@ class App extends React.Component {
                                 leagueIds={leagueData.leagueIds}
                                 updateLeagueID={this.updateLeagueID}
                                 sleeperUserId={sleeperAccount?.userId}
+                                // The menu's tiers rank every league you are in,
+                                // live, on the same small server the player
+                                // database comes from. Asked for during startup
+                                // they slowed that download by seconds, so they
+                                // wait until it has arrived or been given up on.
+                                tiersEnabled={playerInfoFailed || Object.keys(playerInfo).length > 0}
                                 // Inside the shell rather than above it: the
                                 // shell owns the top bar now, so a banner
                                 // rendered as a sibling would sit above the bar
