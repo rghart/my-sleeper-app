@@ -25,6 +25,7 @@ const AppShell = ({
     updateLeagueID,
     defaultSectionId = DEFAULT_SECTION_ID,
     sleeperUserId,
+    tiersEnabled = true,
 }) => {
     // Memoised because the hook subscribes to `hashchange` against these: a
     // fresh array every render would tear the listener down and rebuild it on
@@ -52,7 +53,12 @@ const AppShell = ({
     const groupSections = groupSectionsFor(sections, activeId);
     const showTabBar = groupSections.length > 1;
 
-    const leagueTiers = useMyLeagueTiers({ leagues: leagueIds, userId: sleeperUserId });
+    const leagueTiers = useMyLeagueTiers({
+        leagues: leagueIds,
+        userId: sleeperUserId,
+        activeLeagueId: leagueID,
+        enabled: tiersEnabled,
+    });
 
     // Stale market values warn on every page: they feed Power rankings,
     // Movers and every value chip, and a refresh once failed silently for 16

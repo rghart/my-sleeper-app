@@ -386,6 +386,26 @@ describe('App', () => {
         expect(screen.queryByRole('progressbar', { name: 'Loading your leagues' })).toBeNull();
     });
 
+    it('holds the menu tiers back until the player database has arrived', async () => {
+        // Ranking every league during startup competed with the player
+        // database for the same server and slowed the first load by seconds.
+        let releasePlayers;
+        const playersGate = new Promise((resolve) => {
+            releasePlayers = resolve;
+        });
+        global.fetch = vi.fn((url) =>
+            url.includes('legacy/players') ? playersGate.then(() => mockFetch(url)) : mockFetch(url),
+        );
+        const rankingRequests = () => global.fetch.mock.calls.filter(([url]) => url.includes('/rankings'));
+
+        render(<App />);
+        await screen.findAllByText(/ryangh/, {}, { timeout: 5000 });
+        expect(rankingRequests()).toHaveLength(0);
+
+        releasePlayers();
+        await waitFor(() => expect(rankingRequests().length).toBeGreaterThan(0));
+    });
+
     it('shows the league panel loader while a league switch is in flight', async () => {
         // The only path where the league-panel loading state earns its keep.
         // On the initial load it is redundant - the full-page loader already
