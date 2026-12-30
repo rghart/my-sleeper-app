@@ -178,7 +178,7 @@ describe('AppShell', () => {
             await user.click(within(sidebar()).getByRole('button', { name: 'Trades' }));
 
             expect(screen.getByTestId('section-content')).toHaveTextContent('trades');
-            expect(tabNames()).toEqual(['Movers', 'Trades']);
+            expect(tabNames()).toEqual(['Movers', 'Values', 'Trades']);
             expect(within(tabBar()).getByRole('button', { name: 'Trades' })).toHaveAttribute('aria-current', 'page');
         });
 
@@ -229,7 +229,7 @@ describe('AppShell', () => {
             ]);
             expect(listing).toEqual([
                 ['Your team', ['Draft', 'Lineup', 'Ranks', 'Matchups']],
-                ['Market', ['Movers', 'Trades']],
+                ['Market', ['Movers', 'Values', 'Trades']],
                 ['League', ['Leaguemates', 'Power rankings']],
             ]);
         });

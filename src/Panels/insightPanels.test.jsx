@@ -5,10 +5,11 @@ import MatchupsPanel from './MatchupsPanel';
 import MoversPanel from './MoversPanel';
 import SlotRow from './SlotRow';
 import TradesPanel from './TradesPanel';
+import ValuesPanel from './ValuesPanel';
 import { clearInsightCache } from '../useLeagueInsight.js';
 
-// The screens built on the backend's usage data: Trades' flags, Matchups, and
-// the player card both open. Driven through a URL-routed
+// The screens built on the backend's usage data: Trades' flags, Matchups,
+// Values, and the player card all three open. Driven through a URL-routed
 // fetch, so the wiring is under test and not only the markup.
 
 const PLAYERS = {
@@ -60,6 +61,41 @@ const RESPONSES = {
             { team: 'KC', ratings: everyPosition(rating(2, -1.8)) },
         ],
         upcoming: { DET: [{ week: 17, opponent: 'DAL', home: true }] },
+    },
+    'dynasty-scores': {
+        tested: { up: { kept: 0.95 }, same: { kept: 0.85 }, down: { kept: 0.72 } },
+        players: [
+            {
+                playerId: 'gibbs',
+                position: 'RB',
+                value: 9996,
+                score: 10532,
+                change: 0.054,
+                scoreRank: 1,
+                basis: 'stats',
+                factors: [{ id: 'workload', figure: 23.9, typical: 21, effect: 0.05 }],
+            },
+            {
+                playerId: 'allen',
+                position: 'QB',
+                value: 9996,
+                score: 9996,
+                change: 0,
+                scoreRank: 2,
+                basis: 'price',
+                factors: [],
+            },
+            {
+                playerId: 'hall',
+                position: 'RB',
+                value: 5000,
+                score: 4500,
+                change: -0.1,
+                scoreRank: 3,
+                basis: 'stats',
+                factors: [{ id: 'age', figure: 25.5, typical: 25, effect: -0.1 }],
+            },
+        ],
     },
     trades: {
         rosterShape: null,
@@ -115,14 +151,16 @@ describe('Trades', () => {
         expect(screen.queryByText('Jahmyr Gibbs')).toBeNull();
     });
 
-    it('opens a card with the workload and the next games', async () => {
+    it('opens a card with the workload, the value and the next games', async () => {
         await show('Sell high');
         await show(/Jahmyr Gibbs/);
         const card = await screen.findByRole('dialog', { name: 'Jahmyr Gibbs' });
 
         expect(await within(card).findByText('31.5 points a game on a workload worth 22.1.')).toBeVisible();
-        expect(await within(card).findByText('Week 17 vs DAL')).toBeVisible();
-        expect(within(card).getByText('DET · Yours · KTC 5.0k')).toBeVisible();
+        expect(await within(card).findByText('+5% on KTC’s 9,996')).toBeVisible();
+        expect(within(card).getByRole('row', { name: /Workload a game 23.9 21.0 \+5%/ })).toBeVisible();
+        expect(within(card).getByText('Week 17 vs DAL')).toBeVisible();
+        expect(within(card).getByText('DET · Yours · KTC 10.0k')).toBeVisible();
     });
 
     it('reads out the week you tap in the chart', async () => {
@@ -137,7 +175,7 @@ describe('Trades', () => {
 });
 
 describe('without the new endpoints', () => {
-    beforeEach(() => ['signals', 'matchups'].forEach((name) => down.add(name)));
+    beforeEach(() => ['signals', 'matchups', 'dynasty-scores'].forEach((name) => down.add(name)));
 
     it('Trades still shows its ideas, and each new screen says it could not load', async () => {
         const { unmount } = render(<TradesPanel {...league} sleeperUserId="u" />);
@@ -149,6 +187,8 @@ describe('without the new endpoints', () => {
 
         render(<MatchupsPanel {...league} />);
         expect(await screen.findByText(/Couldn’t load matchups/)).toBeVisible();
+        render(<ValuesPanel {...league} />);
+        expect(await screen.findByText(/Couldn’t load dynasty values/)).toBeVisible();
     });
 });
 
@@ -172,6 +212,31 @@ describe('Matchups', () => {
         await show('QB');
         expect(screen.queryByRole('heading', { name: 'Your next games' })).toBeNull();
         expect(screen.getByText(/Points a team’s quarterbacks/)).toBeVisible();
+    });
+});
+
+describe('Values', () => {
+    const names = () =>
+        screen.getAllByRole('button', { name: /, score / }).map((row) => row.getAttribute('aria-label').split(',')[0]);
+
+    it('ranks by score, and narrows by direction, position and your roster', async () => {
+        render(<ValuesPanel {...league} />);
+        await screen.findByText('Josh Allen');
+        expect(names()).toEqual(['Jahmyr Gibbs', 'Josh Allen', 'Breece Hall']);
+
+        await show('Below KTC');
+        expect(names()).toEqual(['Breece Hall']);
+        await show('Best');
+        await show('RB');
+        expect(names()).toEqual(['Jahmyr Gibbs', 'Breece Hall']);
+        await show('Mine');
+        expect(names()).toEqual(['Jahmyr Gibbs']);
+    });
+
+    it('says a quarterback’s score is KTC’s own', async () => {
+        render(<ValuesPanel {...league} />);
+        await show(/Josh Allen/);
+        expect(await screen.findByText(/Only age past 32 moves a quarterback/)).toBeVisible();
     });
 });
 

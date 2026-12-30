@@ -15,6 +15,7 @@ const ftaLeagueRankings = (leagueId) => `api/v1/leagues/${leagueId}/rankings`;
 const ftaLeagueWeaknesses = (leagueId) => `api/v1/leagues/${leagueId}/weaknesses`;
 const ftaLeagueSignals = (leagueId) => `api/v1/leagues/${leagueId}/signals`;
 const ftaLeagueMatchups = (leagueId) => `api/v1/leagues/${leagueId}/matchups`;
+const ftaLeagueDynastyScores = (leagueId) => `api/v1/leagues/${leagueId}/dynasty-scores`;
 const ftaManagerActivity = (userId) => `api/v1/users/${userId}/activity`;
 const latestUpdateAttempt = 'latest_update_attempt/';
 const dlfADP = 'dlf_adp/';
@@ -84,6 +85,8 @@ const APP_DB_URLS = {
     LEAGUE_SIGNALS: (leagueId) => fta + ftaLeagueSignals(leagueId),
     // What each defense gives up to each position, and who plays it next.
     LEAGUE_MATCHUPS: (leagueId) => fta + ftaLeagueMatchups(leagueId),
+    // KTC values moved by the stats that predict their next year.
+    LEAGUE_DYNASTY_SCORES: (leagueId) => fta + ftaLeagueDynastyScores(leagueId),
     // One leaguemate's recent trades, waivers and free-agent adds, across
     // every league they are in. Not nested under a league on purpose - the
     // data spans all of theirs, so a league in the path would imply a filter

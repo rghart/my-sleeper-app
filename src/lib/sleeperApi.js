@@ -7,6 +7,7 @@ const {
     AVAILABILITY,
     DYNASTY_VALUES,
     FAAB,
+    LEAGUE_DYNASTY_SCORES,
     LEAGUE_INTEL,
     LEAGUE_MATCHUPS,
     LEAGUE_RANKINGS,
@@ -345,6 +346,22 @@ export async function fetchLeagueMatchups(leagueId) {
         .then((response) => response.json())
         .catch((error) => {
             console.error('Error fetching matchups:', error);
+        });
+}
+
+/**
+ * Every player KTC prices, with that value moved by his age, workload,
+ * efficiency and snap trend (`GET /api/v1/leagues/:id/dynasty-scores`). See
+ * lib/dynastyScores.js for reading it.
+ *
+ * Resolves to `undefined` on failure, per this module's contract.
+ */
+export async function fetchLeagueDynastyScores(leagueId) {
+    return await fetch(LEAGUE_DYNASTY_SCORES(leagueId))
+        .then(checkErrors)
+        .then((response) => response.json())
+        .catch((error) => {
+            console.error('Error fetching dynasty scores:', error);
         });
 }
 
