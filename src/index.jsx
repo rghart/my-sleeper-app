@@ -1,3 +1,4 @@
+import './sample/install.js';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 // Tokens first, so the `@layer` order statement in theme.css is established

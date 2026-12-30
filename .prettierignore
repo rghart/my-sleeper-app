@@ -11,3 +11,4 @@ src/lib/__fixtures__/
 # Background Claude sessions check out whole copies of this repo under
 # .claude/worktrees/; they are not this tree's files to format.
 .claude/
+public/sample
