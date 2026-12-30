@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import MoversPanel from './MoversPanel';
+import TradesPanel from './TradesPanel';
+import { clearInsightCache } from '../useLeagueInsight.js';
+
+// The screens built on the backend's usage data: the flags in Trades and
+// Movers, and the player card both open. Driven through a URL-routed
+// fetch, so the wiring is under test and not only the markup.
+
+const PLAYERS = {
+    hall: { player_id: 'hall', full_name: 'Breece Hall', position: 'RB', team: 'NYJ' },
+    gibbs: { player_id: 'gibbs', full_name: 'Jahmyr Gibbs', position: 'RB', team: 'DET' },
+    allen: { player_id: 'allen', full_name: 'Josh Allen', position: 'QB', team: 'BUF' },
+};
+const ROSTERS = new Map([
+    ['hall', { is_taken: true, rostered_by: 'rival' }],
+    ['gibbs', { is_taken: true, rostered_by: 'me' }],
+]);
+
+const signal = (playerId, flag, points, expected) => ({
+    playerId,
+    position: 'RB',
+    flag,
+    driver: flag && 'touchdowns',
+    role: 'steady',
+    value: 5000,
+    recent: {
+        games: 4,
+        points,
+        expected,
+        gap: points - expected,
+        touchdowns: 0,
+        expectedTouchdowns: 2.8,
+        snapShare: 0.5,
+    },
+    season: { snapShare: 0.5 },
+    weeks: [
+        { week: 15, opponent: 'ARI', points: 5.9, expected: 13.1 },
+        { week: 16, opponent: 'NE', points: 8, expected: 13.9 },
+    ],
+});
+
+const RESPONSES = {
+    signals: {
+        week: 16,
+        rules: { window: 4 },
+        tested: { buy: { rate: 0.61 }, sell: { rate: 0.82 } },
+        players: [signal('hall', 'buy', 6.2, 14), signal('gibbs', 'sell', 31.5, 22.1)],
+    },
+    trades: {
+        rosterShape: null,
+        suggestions: [
+            {
+                partnerId: 'r',
+                partnerName: 'rival',
+                give: ['gibbs'],
+                get: ['hall'],
+                giveValue: 1,
+                getValue: 1,
+                rawGap: 0,
+            },
+        ],
+    },
+    'dynasty-values': { values: [{ playerId: 'hall', value: 5000, change: 500, changePct: 11 }] },
+};
+
+let down;
+
+beforeEach(() => {
+    clearInsightCache();
+    down = new Set();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalThis.fetch = vi.fn((url) => {
+        const name = String(url).split('?')[0].split('/').pop();
+        const body = down.has(name) ? undefined : RESPONSES[name];
+        return Promise.resolve({ ok: Boolean(body), status: body ? 200 : 503, json: () => Promise.resolve(body) });
+    });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+const league = { leagueID: 'L1', playerInfo: PLAYERS, rosterInfo: ROSTERS, myDisplayName: 'me' };
+const show = async (name) => await userEvent.click(await screen.findByRole('button', { name }));
+
+describe('Trades', () => {
+    beforeEach(() => render(<TradesPanel {...league} sleeperUserId="u" />));
+
+    it('tags flagged players in the ideas', async () => {
+        const hall = await screen.findByRole('button', { name: /Breece Hall/ });
+        expect(await within(hall).findByText('BUY')).toBeVisible();
+        expect(within(screen.getByRole('button', { name: /Jahmyr Gibbs/ })).getByText('SELL')).toBeVisible();
+    });
+
+    it('lists buys by whose they are, with how often the flag has been right', async () => {
+        await show('Buy low');
+
+        expect(await screen.findByRole('heading', { name: 'On other teams' })).toBeVisible();
+        expect(screen.getByText('6.2 pts, worth 14.0 · rival')).toBeVisible();
+        expect(screen.getByText('−7.8')).toBeVisible();
+        expect(screen.getByText(/61% of these scored more.*Trade value may not follow/)).toBeVisible();
+        expect(screen.queryByText('Jahmyr Gibbs')).toBeNull();
+    });
+
+    it('opens a card with the workload', async () => {
+        await show('Sell high');
+        await show(/Jahmyr Gibbs/);
+        const card = await screen.findByRole('dialog', { name: 'Jahmyr Gibbs' });
+
+        expect(await within(card).findByText('31.5 points a game on a workload worth 22.1.')).toBeVisible();
+        expect(within(card).getByText('DET · Yours · KTC 5.0k')).toBeVisible();
+    });
+
+    it('reads out the week you tap in the chart', async () => {
+        await show('Buy low');
+        await show(/Breece Hall/);
+        const card = await screen.findByRole('dialog', { name: 'Breece Hall' });
+
+        expect(await within(card).findByText(/Week 16 vs NE: 8.0 points/)).toBeVisible();
+        await userEvent.click(within(card).getByRole('button', { name: /^Week 15/ }));
+        expect(within(card).getByText(/Week 15 vs ARI: 5.9 points, workload worth 13.1/)).toBeVisible();
+    });
+});
+
+describe('without the signals endpoint', () => {
+    beforeEach(() => down.add('signals'));
+
+    it('still shows ideas, and says the flags could not load', async () => {
+        render(<TradesPanel {...league} sleeperUserId="u" />);
+        expect(await screen.findByText('Breece Hall')).toBeVisible();
+        expect(screen.queryByText('BUY')).toBeNull();
+        await show('Buy low');
+        expect(await screen.findByText(/Couldn’t load player workloads/)).toBeVisible();
+    });
+});
+
+it('Movers tags its rows and opens the card', async () => {
+    render(<MoversPanel {...league} />);
+    const row = await screen.findByRole('button', { name: /Breece Hall, rival, up 11 percent/ });
+    expect(await within(row).findByText('BUY')).toBeVisible();
+    await userEvent.click(row);
+    expect(await screen.findByRole('dialog', { name: 'Breece Hall' })).toBeVisible();
+});

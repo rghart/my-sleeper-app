@@ -924,6 +924,8 @@ class App extends React.Component {
                                                 sleeperUserId={sleeperAccount?.userId}
                                                 marketSettings={leagueMarketSettings(leagueData.currentLeague)}
                                                 playerInfo={playerInfo}
+                                                rosterInfo={rosterInfo}
+                                                myDisplayName={myDisplayName}
                                             />
                                         );
                                     }
@@ -941,6 +943,7 @@ class App extends React.Component {
                                     if (activeId === 'movers') {
                                         return (
                                             <MoversPanel
+                                                leagueID={leagueID}
                                                 marketSettings={leagueMarketSettings(leagueData.currentLeague)}
                                                 playerInfo={playerInfo}
                                                 rosterInfo={rosterInfo}

@@ -9,6 +9,7 @@ const {
     FAAB,
     LEAGUE_INTEL,
     LEAGUE_RANKINGS,
+    LEAGUE_SIGNALS,
     LEAGUE_WEAKNESSES,
     LEAGUE_TRADES,
     MANAGER_ACTIVITY,
@@ -310,6 +311,23 @@ export async function fetchLeagueRankings(leagueId) {
         .then((response) => response.json())
         .catch((error) => {
             console.error('Error fetching power rankings:', error);
+        });
+}
+
+/**
+ * Every rostered player's points against what his workload was worth, in the
+ * league's scoring, with the ones far enough apart flagged `buy` or `sell`
+ * (`GET /api/v1/leagues/:id/signals`). See lib/usageSignals.js for reading it.
+ *
+ * Resolves to `undefined` on failure, per this module's contract. That
+ * includes a backend too old to have the endpoint.
+ */
+export async function fetchLeagueSignals(leagueId) {
+    return await fetch(LEAGUE_SIGNALS(leagueId))
+        .then(checkErrors)
+        .then((response) => response.json())
+        .catch((error) => {
+            console.error('Error fetching usage signals:', error);
         });
 }
 

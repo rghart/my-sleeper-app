@@ -196,7 +196,7 @@ const Sheet = ({ title, subtitle, onClose, triggerRef, centerOnDesktop = false, 
                         className={`bg-mark mx-auto mb-3 h-[3px] w-9 rounded-full ${centerOnDesktop ? 'md:hidden' : ''}`}
                     />
                     <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             <p className="text-ink m-0 truncate text-[16px] font-semibold">{title}</p>
                             {subtitle && (
                                 <p className="text-ink-quiet m-0 truncate font-mono text-[11px]">{subtitle}</p>
@@ -207,7 +207,7 @@ const Sheet = ({ title, subtitle, onClose, triggerRef, centerOnDesktop = false, 
                             type="button"
                             onClick={onClose}
                             aria-label="Close"
-                            className="text-ink-quiet shrink-0 text-[10px]"
+                            className="text-ink-quiet -m-3 shrink-0 p-3 text-[12px]"
                         >
                             ▼
                         </button>
