@@ -18,6 +18,13 @@ const PATHS = {
         </>
     ),
     ranks: <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" />,
+    matchups: <path d="M12 3l7 3v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6zM9 11.5l2.2 2.2L15.2 9.5" />,
+    values: (
+        <>
+            <path d="M12 3.5l8 4.5-8 4.5L4 8z" />
+            <path d="M4 12.5l8 4.5 8-4.5" />
+        </>
+    ),
     movers: (
         <>
             <path d="M3 17l6-6 4 4 8-8" />

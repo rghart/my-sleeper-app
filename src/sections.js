@@ -19,6 +19,15 @@ export const SECTIONS = [
     { id: 'draft', label: 'Draft', scope: 'league', group: 'team' },
     { id: 'lineup', label: 'Lineup', scope: 'league', group: 'team' },
     { id: 'ranks', label: 'Ranks', scope: 'league', group: 'team' },
+    // Every league sees the same 32 defenses, but in its own scoring, and with
+    // your players in it first.
+    {
+        id: 'matchups',
+        label: 'Matchups',
+        scope: 'league',
+        group: 'team',
+        description: 'Which defenses give up the most',
+    },
     // Leaguemate intel is 'league' scope despite being the "cross-league"
     // view the docstring above imagines: /intel is keyed by league, so it
     // answers "the managers in *this* league", and the cross-league part is
@@ -49,6 +58,8 @@ export const SECTIONS = [
     // lists - so hiding the league switcher would leave the numbers
     // depending on a league you could neither see nor change.
     { id: 'movers', label: 'Movers', scope: 'league', group: 'market', description: 'Who the market repriced' },
+    // On the league's own KTC list, for the same reason Movers is.
+    { id: 'values', label: 'Values', scope: 'league', group: 'market', description: 'KTC, adjusted for how he plays' },
     // Trades is about these twelve rosters specifically, so 'league' is the
     // obvious scope here rather than the argued one it is for Movers.
     { id: 'trades', label: 'Trades', scope: 'league', group: 'market', description: 'Rosters that fit yours' },

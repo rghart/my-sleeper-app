@@ -23,7 +23,11 @@ describe('section groups', () => {
     });
 
     it('groups sections for the tab bar in SECTIONS order', () => {
-        expect(groupSectionsFor(SECTIONS, 'trades').map((section) => section.id)).toEqual(['movers', 'trades']);
+        expect(groupSectionsFor(SECTIONS, 'trades').map((section) => section.id)).toEqual([
+            'movers',
+            'values',
+            'trades',
+        ]);
         expect(groupSectionsFor(SECTIONS, 'not-a-section')).toEqual([]);
     });
 });

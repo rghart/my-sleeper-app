@@ -6,8 +6,10 @@ import LeaguePanel from './Panels/LeaguePanel';
 import RanksPanel from './Panels/RanksPanel';
 import LeaguemateIntelPanel from './Panels/LeaguemateIntelPanel';
 import PowerRankingsPanel from './Panels/PowerRankingsPanel';
+import MatchupsPanel from './Panels/MatchupsPanel';
 import MoversPanel from './Panels/MoversPanel';
 import TradesPanel from './Panels/TradesPanel';
+import ValuesPanel from './Panels/ValuesPanel';
 import Spinner from './Components/Spinner';
 import { SyncStatusProvider } from './SyncStatus.jsx';
 import { RankListProvider, useRankList } from './RankList.jsx';
@@ -924,6 +926,8 @@ class App extends React.Component {
                                                 sleeperUserId={sleeperAccount?.userId}
                                                 marketSettings={leagueMarketSettings(leagueData.currentLeague)}
                                                 playerInfo={playerInfo}
+                                                rosterInfo={rosterInfo}
+                                                myDisplayName={myDisplayName}
                                             />
                                         );
                                     }
@@ -938,9 +942,30 @@ class App extends React.Component {
                                             />
                                         );
                                     }
+                                    if (activeId === 'matchups') {
+                                        return (
+                                            <MatchupsPanel
+                                                leagueID={leagueID}
+                                                playerInfo={playerInfo}
+                                                rosterInfo={rosterInfo}
+                                                myDisplayName={myDisplayName}
+                                            />
+                                        );
+                                    }
+                                    if (activeId === 'values') {
+                                        return (
+                                            <ValuesPanel
+                                                leagueID={leagueID}
+                                                playerInfo={playerInfo}
+                                                rosterInfo={rosterInfo}
+                                                myDisplayName={myDisplayName}
+                                            />
+                                        );
+                                    }
                                     if (activeId === 'movers') {
                                         return (
                                             <MoversPanel
+                                                leagueID={leagueID}
                                                 marketSettings={leagueMarketSettings(leagueData.currentLeague)}
                                                 playerInfo={playerInfo}
                                                 rosterInfo={rosterInfo}

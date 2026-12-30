@@ -7,8 +7,11 @@ const {
     AVAILABILITY,
     DYNASTY_VALUES,
     FAAB,
+    LEAGUE_DYNASTY_SCORES,
     LEAGUE_INTEL,
+    LEAGUE_MATCHUPS,
     LEAGUE_RANKINGS,
+    LEAGUE_SIGNALS,
     LEAGUE_WEAKNESSES,
     LEAGUE_TRADES,
     MANAGER_ACTIVITY,
@@ -310,6 +313,55 @@ export async function fetchLeagueRankings(leagueId) {
         .then((response) => response.json())
         .catch((error) => {
             console.error('Error fetching power rankings:', error);
+        });
+}
+
+/**
+ * Every rostered player's points against what his workload was worth, in the
+ * league's scoring, with the ones far enough apart flagged `buy` or `sell`
+ * (`GET /api/v1/leagues/:id/signals`). See lib/usageSignals.js for reading it.
+ *
+ * Resolves to `undefined` on failure, per this module's contract. That
+ * includes a backend too old to have the endpoint.
+ */
+export async function fetchLeagueSignals(leagueId) {
+    return await fetch(LEAGUE_SIGNALS(leagueId))
+        .then(checkErrors)
+        .then((response) => response.json())
+        .catch((error) => {
+            console.error('Error fetching usage signals:', error);
+        });
+}
+
+/**
+ * What every defense gives up to each position against an average one, and each
+ * team's remaining games (`GET /api/v1/leagues/:id/matchups`). See
+ * lib/matchups.js for reading it.
+ *
+ * Resolves to `undefined` on failure, per this module's contract.
+ */
+export async function fetchLeagueMatchups(leagueId) {
+    return await fetch(LEAGUE_MATCHUPS(leagueId))
+        .then(checkErrors)
+        .then((response) => response.json())
+        .catch((error) => {
+            console.error('Error fetching matchups:', error);
+        });
+}
+
+/**
+ * Every player KTC prices, with that value moved by his age, workload,
+ * efficiency and snap trend (`GET /api/v1/leagues/:id/dynasty-scores`). See
+ * lib/dynastyScores.js for reading it.
+ *
+ * Resolves to `undefined` on failure, per this module's contract.
+ */
+export async function fetchLeagueDynastyScores(leagueId) {
+    return await fetch(LEAGUE_DYNASTY_SCORES(leagueId))
+        .then(checkErrors)
+        .then((response) => response.json())
+        .catch((error) => {
+            console.error('Error fetching dynasty scores:', error);
         });
 }
 

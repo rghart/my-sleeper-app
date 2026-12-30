@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import PlayerAvatar from '../Components/PlayerAvatar';
 import PositionTag from '../Components/PositionTag';
+import SegmentedControl from '../Components/SegmentedControl';
+import SignalTag from '../Components/SignalTag';
+import FlagList from './FlagList';
 import Spinner from '../Components/Spinner';
 import { usesSuperflexValues } from '../lib/dynastyValues.js';
-import { fetchLeagueTrades } from '../lib/sleeperApi.js';
+import { fetchLeagueSignals, fetchLeagueTrades } from '../lib/sleeperApi.js';
+import { signalsByPlayerId } from '../lib/usageSignals.js';
+import { useLeagueInsight } from '../useLeagueInsight.js';
+import { usePlayerCard } from '../usePlayerCard.jsx';
 
 // Trades this manager and their leaguemates might both want.
 //
@@ -64,13 +70,18 @@ const Shape = ({ shape }) => {
 const ORDINALS = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th' };
 const pickLabel = (pick) => `${pick.season} ${ORDINALS[pick.round] || `R${pick.round}`}`;
 
-const Side = ({ label, ids, picks = [], playerInfo, tone }) => (
+const Side = ({ label, ids, picks = [], playerInfo, signals, onOpenPlayer, tone }) => (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-ink-dim font-mono text-[9px] tracking-[.08em] uppercase">{label}</span>
         {ids.map((id) => {
             const player = playerInfo?.[id];
             return (
-                <span key={id} className="flex min-w-0 items-center gap-2">
+                <button
+                    key={id}
+                    type="button"
+                    onClick={() => onOpenPlayer(id)}
+                    className="flex min-h-8 min-w-0 items-center gap-2 text-left"
+                >
                     <PlayerAvatar playerId={id} name={player?.full_name} team={player?.team} size={24} />
                     <span className={`min-w-0 truncate text-[13px] font-semibold ${tone}`}>
                         {/* An id rather than a blank when the pool has never
@@ -78,7 +89,8 @@ const Side = ({ label, ids, picks = [], playerInfo, tone }) => (
                             a trade is worse than one showing a number. */}
                         {player?.full_name || id}
                     </span>
-                </span>
+                    <SignalTag flag={signals[id]?.flag} />
+                </button>
             );
         })}
         {picks.map((pick) => (
@@ -95,7 +107,7 @@ const Side = ({ label, ids, picks = [], playerInfo, tone }) => (
     </div>
 );
 
-const Suggestion = ({ suggestion, playerInfo }) => {
+const Suggestion = ({ suggestion, playerInfo, signals, onOpenPlayer }) => {
     const gap = Math.round(suggestion.getValue - suggestion.giveValue);
     const notable = Math.abs(gap) >= NOTABLE_GAP;
 
@@ -120,6 +132,8 @@ const Suggestion = ({ suggestion, playerInfo }) => {
                     ids={suggestion.give}
                     picks={suggestion.givePicks}
                     playerInfo={playerInfo}
+                    signals={signals}
+                    onOpenPlayer={onOpenPlayer}
                     tone="text-ink-quiet"
                 />
                 <span className="text-ink-dim shrink-0 self-center text-[13px]">→</span>
@@ -128,6 +142,8 @@ const Suggestion = ({ suggestion, playerInfo }) => {
                     ids={suggestion.get}
                     picks={suggestion.getPicks}
                     playerInfo={playerInfo}
+                    signals={signals}
+                    onOpenPlayer={onOpenPlayer}
                     tone="text-ink"
                 />
             </div>
@@ -144,14 +160,17 @@ const Suggestion = ({ suggestion, playerInfo }) => {
     );
 };
 
-const TradesPanel = ({ leagueID, sleeperUserId, marketSettings, playerInfo }) => {
+const Ideas = ({ leagueID, sleeperUserId, marketSettings, playerInfo, onOpenPlayer }) => {
     const [response, setResponse] = useState(undefined);
     const [loading, setLoading] = useState(true);
+    // Flags on the names in an idea. Extra, so a failed load costs the tags
+    // and nothing else.
+    const signals = signalsByPlayerId(useLeagueInsight(fetchLeagueSignals, leagueID).data);
 
     const superflex = usesSuperflexValues(marketSettings);
 
     useEffect(() => {
-        if (!leagueID || !sleeperUserId) {
+        if (!leagueID) {
             setLoading(false);
             return undefined;
         }
@@ -169,14 +188,6 @@ const TradesPanel = ({ leagueID, sleeperUserId, marketSettings, playerInfo }) =>
             cancelled = true;
         };
     }, [leagueID, sleeperUserId, superflex]);
-
-    if (!sleeperUserId) {
-        return (
-            <p className="text-ink-muted m-0 flex min-h-11 items-center px-4 text-sm">
-                Connect your Sleeper account to see trades for your roster.
-            </p>
-        );
-    }
 
     if (loading) {
         return (
@@ -197,12 +208,8 @@ const TradesPanel = ({ leagueID, sleeperUserId, marketSettings, playerInfo }) =>
     const suggestions = response.suggestions || [];
 
     return (
-        <div>
-            <div className="flex flex-col gap-0.5 px-4 pt-4 pb-2">
-                <h2 className="text-ink m-0 text-[20px] font-bold tracking-[-.02em]">Trades</h2>
-                <p className="text-ink-dim m-0 font-mono text-[11px]">Your roster vs the league average</p>
-            </div>
-
+        <>
+            <p className="text-ink-dim m-0 px-4 pb-2 font-mono text-[11px]">Your roster vs the league average</p>
             <Shape shape={response.rosterShape} />
 
             {suggestions.length === 0 ? (
@@ -214,11 +221,64 @@ const TradesPanel = ({ leagueID, sleeperUserId, marketSettings, playerInfo }) =>
                 <ul className="flex list-none flex-col gap-2 px-3 py-2">
                     {suggestions.map((suggestion, index) => (
                         <li key={`${suggestion.partnerId}-${index}`}>
-                            <Suggestion suggestion={suggestion} playerInfo={playerInfo} />
+                            <Suggestion
+                                suggestion={suggestion}
+                                playerInfo={playerInfo}
+                                signals={signals}
+                                onOpenPlayer={onOpenPlayer}
+                            />
                         </li>
                     ))}
                 </ul>
             )}
+        </>
+    );
+};
+
+const VIEWS = [
+    { value: 'ideas', label: 'Ideas' },
+    { value: 'buy', label: 'Buy low' },
+    { value: 'sell', label: 'Sell high' },
+];
+
+const TradesPanel = ({ leagueID, sleeperUserId, marketSettings, playerInfo, rosterInfo, myDisplayName }) => {
+    const [view, setView] = useState('ideas');
+    const { openPlayer, playerCard } = usePlayerCard({ leagueID, playerInfo, rosterInfo, myDisplayName });
+
+    if (!sleeperUserId) {
+        return (
+            <p className="text-ink-muted m-0 flex min-h-11 items-center px-4 text-sm">
+                Connect your Sleeper account to see trades for your roster.
+            </p>
+        );
+    }
+
+    return (
+        <div>
+            <div className="flex flex-col items-start gap-3 px-4 pt-4 pb-3">
+                <h2 className="text-ink m-0 text-[20px] font-bold tracking-[-.02em]">Trades</h2>
+                <SegmentedControl label="Show" options={VIEWS} value={view} onChange={setView} />
+            </div>
+
+            {view === 'ideas' ? (
+                <Ideas
+                    leagueID={leagueID}
+                    sleeperUserId={sleeperUserId}
+                    marketSettings={marketSettings}
+                    playerInfo={playerInfo}
+                    onOpenPlayer={openPlayer}
+                />
+            ) : (
+                <FlagList
+                    flag={view}
+                    leagueID={leagueID}
+                    playerInfo={playerInfo}
+                    rosterInfo={rosterInfo}
+                    myDisplayName={myDisplayName}
+                    onOpenPlayer={openPlayer}
+                />
+            )}
+            {playerCard}
         </div>
     );
 };

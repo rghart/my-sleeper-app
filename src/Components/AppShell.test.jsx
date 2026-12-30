@@ -167,7 +167,7 @@ describe('AppShell', () => {
 
             renderShell();
 
-            expect(tabNames()).toEqual(['Draft', 'Lineup', 'Ranks']);
+            expect(tabNames()).toEqual(['Draft', 'Lineup', 'Ranks', 'Matchups']);
         });
 
         it('swaps the tab bar to the new group when navigating across groups', async () => {
@@ -178,7 +178,7 @@ describe('AppShell', () => {
             await user.click(within(sidebar()).getByRole('button', { name: 'Trades' }));
 
             expect(screen.getByTestId('section-content')).toHaveTextContent('trades');
-            expect(tabNames()).toEqual(['Movers', 'Trades']);
+            expect(tabNames()).toEqual(['Movers', 'Values', 'Trades']);
             expect(within(tabBar()).getByRole('button', { name: 'Trades' })).toHaveAttribute('aria-current', 'page');
         });
 
@@ -228,8 +228,8 @@ describe('AppShell', () => {
                     .map((button) => button.getAttribute('aria-label')),
             ]);
             expect(listing).toEqual([
-                ['Your team', ['Draft', 'Lineup', 'Ranks']],
-                ['Market', ['Movers', 'Trades']],
+                ['Your team', ['Draft', 'Lineup', 'Ranks', 'Matchups']],
+                ['Market', ['Movers', 'Values', 'Trades']],
                 ['League', ['Leaguemates', 'Power rankings']],
             ]);
         });
