@@ -13,15 +13,16 @@ const cache = new Map();
 export const clearInsightCache = () => cache.clear();
 
 const load = (fetcher, leagueID) => {
-    const key = `${fetcher.name}:${leagueID}`;
-    const held = cache.get(key);
+    if (!cache.has(fetcher)) cache.set(fetcher, new Map());
+    const leagues = cache.get(fetcher);
+    const held = leagues.get(leagueID);
     if (held && Date.now() - held.at < KEEP_MS) return held.request;
 
     const request = fetcher(leagueID).then((body) => {
-        if (!body && cache.get(key)?.request === request) cache.delete(key);
+        if (!body && leagues.get(leagueID)?.request === request) leagues.delete(leagueID);
         return body;
     });
-    cache.set(key, { request, at: Date.now() });
+    leagues.set(leagueID, { request, at: Date.now() });
     return request;
 };
 
@@ -30,21 +31,20 @@ const load = (fetcher, leagueID) => {
  * fetches. `data` is undefined while loading and when the request failed.
  */
 export function useLeagueInsight(fetcher, leagueID) {
-    const [result, setResult] = useState({ key: null, data: undefined });
-    const key = leagueID ? `${fetcher.name}:${leagueID}` : null;
+    const [result, setResult] = useState({ leagueID: null, data: undefined });
 
     useEffect(() => {
         if (!leagueID) return undefined;
         let cancelled = false;
         load(fetcher, leagueID).then((data) => {
-            if (!cancelled) setResult({ key, data });
+            if (!cancelled) setResult({ leagueID, data });
         });
         return () => {
             cancelled = true;
         };
-    }, [fetcher, leagueID, key]);
+    }, [fetcher, leagueID]);
 
     // A result for the league before this one is not this league's answer.
-    const settled = result.key === key;
-    return { data: settled ? result.data : undefined, loading: key !== null && !settled };
+    const settled = result.leagueID === leagueID;
+    return { data: settled ? result.data : undefined, loading: Boolean(leagueID) && !settled };
 }
