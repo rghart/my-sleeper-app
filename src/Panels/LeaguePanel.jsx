@@ -37,6 +37,7 @@ const LeaguePanel = ({
                 <>
                     {view === 'weekly' && (
                         <LineupPanel
+                            leagueID={leagueData.currentLeague?.league_id}
                             playerInfo={playerInfo}
                             rosterInfo={rosterInfo}
                             rosterSlots={rosterSlots}

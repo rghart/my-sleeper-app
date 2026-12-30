@@ -6,6 +6,7 @@ import LeaguePanel from './Panels/LeaguePanel';
 import RanksPanel from './Panels/RanksPanel';
 import LeaguemateIntelPanel from './Panels/LeaguemateIntelPanel';
 import PowerRankingsPanel from './Panels/PowerRankingsPanel';
+import MatchupsPanel from './Panels/MatchupsPanel';
 import MoversPanel from './Panels/MoversPanel';
 import TradesPanel from './Panels/TradesPanel';
 import Spinner from './Components/Spinner';
@@ -937,6 +938,16 @@ class App extends React.Component {
                                                 rosterData={leagueData.rosterData}
                                                 playerInfo={playerInfo}
                                                 sleeperUserId={sleeperAccount?.userId}
+                                            />
+                                        );
+                                    }
+                                    if (activeId === 'matchups') {
+                                        return (
+                                            <MatchupsPanel
+                                                leagueID={leagueID}
+                                                playerInfo={playerInfo}
+                                                rosterInfo={rosterInfo}
+                                                myDisplayName={myDisplayName}
                                             />
                                         );
                                     }

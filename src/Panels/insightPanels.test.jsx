@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import MatchupsPanel from './MatchupsPanel';
 import MoversPanel from './MoversPanel';
+import SlotRow from './SlotRow';
 import TradesPanel from './TradesPanel';
 import { clearInsightCache } from '../useLeagueInsight.js';
 
-// The screens built on the backend's usage data: the flags in Trades and
-// Movers, and the player card both open. Driven through a URL-routed
+// The screens built on the backend's usage data: Trades' flags, Matchups, and
+// the player card both open. Driven through a URL-routed
 // fetch, so the wiring is under test and not only the markup.
 
 const PLAYERS = {
@@ -41,6 +43,8 @@ const signal = (playerId, flag, points, expected) => ({
         { week: 16, opponent: 'NE', points: 8, expected: 13.9 },
     ],
 });
+const rating = (rank, adjusted) => ({ rank, adjusted, allowed: 25, average: 22 });
+const everyPosition = (value) => ({ QB: value, RB: value, WR: value, TE: value });
 
 const RESPONSES = {
     signals: {
@@ -48,6 +52,14 @@ const RESPONSES = {
         rules: { window: 4 },
         tested: { buy: { rate: 0.61 }, sell: { rate: 0.82 } },
         players: [signal('hall', 'buy', 6.2, 14), signal('gibbs', 'sell', 31.5, 22.1)],
+    },
+    matchups: {
+        week: 16,
+        defenses: [
+            { team: 'DAL', ratings: everyPosition(rating(1, 3)) },
+            { team: 'KC', ratings: everyPosition(rating(2, -1.8)) },
+        ],
+        upcoming: { DET: [{ week: 17, opponent: 'DAL', home: true }] },
     },
     trades: {
         rosterShape: null,
@@ -103,12 +115,13 @@ describe('Trades', () => {
         expect(screen.queryByText('Jahmyr Gibbs')).toBeNull();
     });
 
-    it('opens a card with the workload', async () => {
+    it('opens a card with the workload and the next games', async () => {
         await show('Sell high');
         await show(/Jahmyr Gibbs/);
         const card = await screen.findByRole('dialog', { name: 'Jahmyr Gibbs' });
 
         expect(await within(card).findByText('31.5 points a game on a workload worth 22.1.')).toBeVisible();
+        expect(await within(card).findByText('Week 17 vs DAL')).toBeVisible();
         expect(within(card).getByText('DET · Yours · KTC 5.0k')).toBeVisible();
     });
 
@@ -123,15 +136,19 @@ describe('Trades', () => {
     });
 });
 
-describe('without the signals endpoint', () => {
-    beforeEach(() => down.add('signals'));
+describe('without the new endpoints', () => {
+    beforeEach(() => ['signals', 'matchups'].forEach((name) => down.add(name)));
 
-    it('still shows ideas, and says the flags could not load', async () => {
-        render(<TradesPanel {...league} sleeperUserId="u" />);
+    it('Trades still shows its ideas, and each new screen says it could not load', async () => {
+        const { unmount } = render(<TradesPanel {...league} sleeperUserId="u" />);
         expect(await screen.findByText('Breece Hall')).toBeVisible();
         expect(screen.queryByText('BUY')).toBeNull();
         await show('Buy low');
         expect(await screen.findByText(/Couldn’t load player workloads/)).toBeVisible();
+        unmount();
+
+        render(<MatchupsPanel {...league} />);
+        expect(await screen.findByText(/Couldn’t load matchups/)).toBeVisible();
     });
 });
 
@@ -141,4 +158,25 @@ it('Movers tags its rows and opens the card', async () => {
     expect(await within(row).findByText('BUY')).toBeVisible();
     await userEvent.click(row);
     expect(await screen.findByRole('dialog', { name: 'Breece Hall' })).toBeVisible();
+});
+
+describe('Matchups', () => {
+    it('puts your own next games above the 32 defenses', async () => {
+        render(<MatchupsPanel {...league} />);
+
+        expect(await screen.findByRole('button', { name: /Jahmyr Gibbs, week 17 vs DAL, \+3.0/ })).toBeVisible();
+        expect(screen.queryByText('Breece Hall')).toBeNull();
+        expect(screen.getAllByRole('group', { name: /points against usual/ })).toHaveLength(2);
+
+        // Nobody of yours at the position: the section goes, the list stays.
+        await show('QB');
+        expect(screen.queryByRole('heading', { name: 'Your next games' })).toBeNull();
+        expect(screen.getByText(/Points a team’s quarterbacks/)).toBeVisible();
+    });
+});
+
+it('a lineup slot says who he plays, and whether that matters', () => {
+    const slot = { label: 'RB', playerId: 'gibbs' };
+    render(<SlotRow slot={slot} index={0} playerInfo={PLAYERS} matchups={RESPONSES.matchups} onOpen={() => {}} />);
+    expect(screen.getByText('DET · vs DAL, good matchup')).toBeVisible();
 });

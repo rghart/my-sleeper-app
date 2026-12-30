@@ -19,6 +19,15 @@ export const SECTIONS = [
     { id: 'draft', label: 'Draft', scope: 'league', group: 'team' },
     { id: 'lineup', label: 'Lineup', scope: 'league', group: 'team' },
     { id: 'ranks', label: 'Ranks', scope: 'league', group: 'team' },
+    // Every league sees the same 32 defenses, but in its own scoring, and with
+    // your players in it first.
+    {
+        id: 'matchups',
+        label: 'Matchups',
+        scope: 'league',
+        group: 'team',
+        description: 'Which defenses give up the most',
+    },
     // Leaguemate intel is 'league' scope despite being the "cross-league"
     // view the docstring above imagines: /intel is keyed by league, so it
     // answers "the managers in *this* league", and the cross-league part is
