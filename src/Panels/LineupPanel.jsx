@@ -10,8 +10,11 @@ import PositionTag from '../Components/PositionTag';
 import RankListSwitcher from '../Components/RankListSwitcher';
 import { addPlayerToRoster, autoFillLineup, nextOpenSlotIndex } from '../lib/roster.js';
 import { isTaken, rosteredBy } from '../lib/rosterInfo.js';
+import { fetchLeagueMatchups } from '../lib/sleeperApi.js';
+import { useLeagueInsight } from '../useLeagueInsight.js';
 
 const LineupPanel = ({
+    leagueID,
     playerInfo,
     rosterInfo,
     rosterSlots,
@@ -28,6 +31,8 @@ const LineupPanel = ({
     signedIn,
     lineupSet,
 }) => {
+    // Who each starter plays next. Additive: a row without it reads as before.
+    const matchups = useLeagueInsight(fetchLeagueMatchups, leagueID).data;
     const emptyCount = rosterSlots.filter((slot) => !slot.playerId).length;
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     // Which entry point opened the sheet - only Sheet's focus return cares.
@@ -217,6 +222,7 @@ const LineupPanel = ({
                         slot={slot}
                         index={i}
                         playerInfo={playerInfo}
+                        matchups={matchups}
                         onOpen={openSlot}
                     />
                 ))}

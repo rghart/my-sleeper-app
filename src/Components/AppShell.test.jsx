@@ -167,7 +167,7 @@ describe('AppShell', () => {
 
             renderShell();
 
-            expect(tabNames()).toEqual(['Draft', 'Lineup', 'Ranks']);
+            expect(tabNames()).toEqual(['Draft', 'Lineup', 'Ranks', 'Matchups']);
         });
 
         it('swaps the tab bar to the new group when navigating across groups', async () => {
@@ -228,7 +228,7 @@ describe('AppShell', () => {
                     .map((button) => button.getAttribute('aria-label')),
             ]);
             expect(listing).toEqual([
-                ['Your team', ['Draft', 'Lineup', 'Ranks']],
+                ['Your team', ['Draft', 'Lineup', 'Ranks', 'Matchups']],
                 ['Market', ['Movers', 'Trades']],
                 ['League', ['Leaguemates', 'Power rankings']],
             ]);

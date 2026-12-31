@@ -5,7 +5,8 @@ import Spinner from './Spinner';
 import WorkloadChart from './WorkloadChart';
 import { formatValue } from './ValueChip';
 import { useLeagueInsight } from '../useLeagueInsight.js';
-import { fetchLeagueSignals } from '../lib/sleeperApi.js';
+import { fetchLeagueMatchups, fetchLeagueSignals } from '../lib/sleeperApi.js';
+import { opponentText, playerMatchups, signedPoints } from '../lib/matchups.js';
 import { driverSentence, roleSentence, signalsByPlayerId, workloadSentence } from '../lib/usageSignals.js';
 
 // Everything the app knows about how one player is doing, in a sheet over
@@ -37,13 +38,34 @@ const Workload = ({ signal }) => {
     );
 };
 
+const NextGames = ({ games, position }) => (
+    <Section title="Next games">
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {games.map((game) => (
+                <li key={game.week} className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="text-ink">
+                        Week {game.week} {opponentText(game)}
+                    </span>
+                    <span className="text-ink-muted">
+                        {game.tone === 'good' && 'Good matchup, '}
+                        {game.tone === 'tough' && 'Tough matchup, '}
+                        <span className="tabular-nums">{signedPoints(game.rating.adjusted)}</span> for {position}s
+                    </span>
+                </li>
+            ))}
+        </ul>
+    </Section>
+);
+
 /**
  * `player` is his `playerInfo` entry and `ownership` is `playerOwnership`'s
  * answer for him.
  */
 const PlayerCard = ({ player, leagueID, ownership, onClose }) => {
     const signals = useLeagueInsight(fetchLeagueSignals, leagueID);
+    const matchups = useLeagueInsight(fetchLeagueMatchups, leagueID);
     const signal = signalsByPlayerId(signals.data)[player.player_id];
+    const games = playerMatchups(matchups.data, player);
     const value = signal?.value;
 
     const subtitle = [player.team || 'No team', ownership.label, value && `KTC ${formatValue(value)}`]
@@ -72,6 +94,7 @@ const PlayerCard = ({ player, leagueID, ownership, onClose }) => {
                             : 'Couldn’t load his workload. The player service may be unavailable.'}
                     </Note>
                 )}
+                {games.length > 0 && <NextGames games={games} position={player.position} />}
             </div>
         </Sheet>
     );

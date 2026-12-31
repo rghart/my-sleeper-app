@@ -3,8 +3,16 @@ import ListRow from '../Components/ListRow';
 import PositionTag from '../Components/PositionTag';
 import InjuryTag from '../Components/InjuryTag';
 import { injuryDetail } from '../Components/injuryLabels.js';
+import { opponentText, playerMatchups } from '../lib/matchups.js';
 
-const SlotRow = ({ slot, index, playerInfo, onOpen }) => {
+// "vs DAL, good matchup", or just "vs DAL" for one that changes nothing.
+const matchupText = (matchups, player) => {
+    const next = playerMatchups(matchups, player, 1)[0];
+    if (!next) return null;
+    return next.tone ? `${opponentText(next)}, ${next.tone} matchup` : opponentText(next);
+};
+
+const SlotRow = ({ slot, index, playerInfo, matchups, onOpen }) => {
     // A slot is occupied whenever it holds a player id, even if that id is
     // missing from the player database (a retired player dropped from it).
     // Keying the occupied state off the id rather than off the lookup means
@@ -51,14 +59,13 @@ const SlotRow = ({ slot, index, playerInfo, onOpen }) => {
                 ordinalClassName="text-[10px] font-semibold tracking-[.08em] text-ink-muted"
                 name={occupantName}
                 nameAfter={<InjuryTag player={player} />}
-                // No opponent/schedule data is available here, so only the
-                // team renders on the meta line - inventing an opponent would
-                // be worse than leaving the line short.
-                //
-                // No expected return date either: that lives on the value row
-                // and this panel does not fetch values. Status and body part
-                // are the parts a lineup decision actually turns on.
-                meta={[player?.team, injuryDetail(player, null)].filter(Boolean).join(' · ')}
+                // No expected return date: that lives on the value row and this
+                // panel does not fetch values. Status and body part are the
+                // parts a lineup decision actually turns on, so they come
+                // before the matchup and survive a narrow row.
+                meta={[player?.team, injuryDetail(player, null), matchupText(matchups, player)]
+                    .filter(Boolean)
+                    .join(' · ')}
                 trailing={player && <PositionTag position={player.position} />}
             />
         </li>
