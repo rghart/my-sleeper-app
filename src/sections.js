@@ -58,6 +58,8 @@ export const SECTIONS = [
     // lists - so hiding the league switcher would leave the numbers
     // depending on a league you could neither see nor change.
     { id: 'movers', label: 'Movers', scope: 'league', group: 'market', description: 'Who the market repriced' },
+    // On the league's own KTC list, for the same reason Movers is.
+    { id: 'values', label: 'Values', scope: 'league', group: 'market', description: 'KTC, adjusted for how he plays' },
     // Trades is about these twelve rosters specifically, so 'league' is the
     // obvious scope here rather than the argued one it is for Movers.
     { id: 'trades', label: 'Trades', scope: 'league', group: 'market', description: 'Rosters that fit yours' },
