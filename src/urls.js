@@ -13,6 +13,7 @@ const ftaLeagueIntel = (leagueId) => `api/v1/leagues/${leagueId}/intel`;
 const ftaLeagueTrades = (leagueId) => `api/v1/leagues/${leagueId}/trades`;
 const ftaLeagueRankings = (leagueId) => `api/v1/leagues/${leagueId}/rankings`;
 const ftaLeagueWeaknesses = (leagueId) => `api/v1/leagues/${leagueId}/weaknesses`;
+const ftaLeagueSignals = (leagueId) => `api/v1/leagues/${leagueId}/signals`;
 const ftaManagerActivity = (userId) => `api/v1/users/${userId}/activity`;
 const latestUpdateAttempt = 'latest_update_attempt/';
 const dlfADP = 'dlf_adp/';
@@ -77,6 +78,9 @@ const APP_DB_URLS = {
     // Each team's starting lineup by position group against the rest of the
     // league - the "Starters vs you" bars - from the same backend snapshot.
     LEAGUE_WEAKNESSES: (leagueId) => fta + ftaLeagueWeaknesses(leagueId),
+    // Every rostered player's points against what his workload was worth, with
+    // buy and sell flags. Keyed by league because it is in the league's scoring.
+    LEAGUE_SIGNALS: (leagueId) => fta + ftaLeagueSignals(leagueId),
     // One leaguemate's recent trades, waivers and free-agent adds, across
     // every league they are in. Not nested under a league on purpose - the
     // data spans all of theirs, so a league in the path would imply a filter

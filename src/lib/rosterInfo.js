@@ -75,6 +75,17 @@ export function rosteredBy(rosterInfo, playerId) {
 }
 
 /**
+ * Whose a player is, from where you sit: `{ kind, label }`, where `kind` is
+ * `mine`, `other` or `free` and `label` is the words for it on screen.
+ */
+export function playerOwnership({ rosterInfo, playerId, myDisplayName }) {
+    const manager = rosteredBy(rosterInfo, playerId);
+    if (!isTaken(rosterInfo, playerId)) return { kind: 'free', label: 'Free agent' };
+    if (manager === myDisplayName) return { kind: 'mine', label: 'Yours' };
+    return { kind: 'other', label: manager };
+}
+
+/**
  * Builds the set of player ids currently occupying a lineup slot.
  *
  * This used to sniff a mixed array of labels and ids apart with a

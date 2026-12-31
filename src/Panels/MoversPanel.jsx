@@ -3,13 +3,17 @@ import ListRow from '../Components/ListRow';
 import PlayerAvatar from '../Components/PlayerAvatar';
 import PositionTag from '../Components/PositionTag';
 import SegmentedControl from '../Components/SegmentedControl';
+import SignalTag from '../Components/SignalTag';
 import Spinner from '../Components/Spinner';
 import ValueChip from '../Components/ValueChip';
 import { agoLabel } from '../lib/relativeTime.js';
 import { asOfMillis, usesSuperflexValues, valuesByPlayerId } from '../lib/dynastyValues.js';
 import { movers, readingCoverage } from '../lib/movers.js';
-import { isTaken, rosteredBy } from '../lib/rosterInfo.js';
-import { fetchDynastyValues } from '../lib/sleeperApi.js';
+import { isTaken, playerOwnership } from '../lib/rosterInfo.js';
+import { fetchDynastyValues, fetchLeagueSignals } from '../lib/sleeperApi.js';
+import { signalsByPlayerId } from '../lib/usageSignals.js';
+import { useLeagueInsight } from '../useLeagueInsight.js';
+import { usePlayerCard } from '../usePlayerCard.jsx';
 
 // Who the dynasty market is moving on, and which way.
 //
@@ -61,29 +65,29 @@ const Header = ({ response, window: days, coverage }) => {
     );
 };
 
-const MoverRow = ({ entry, playerInfo, rosterInfo, myDisplayName, basis }) => {
+const MoverRow = ({ entry, playerInfo, rosterInfo, myDisplayName, basis, flag, onOpen }) => {
     const player = playerInfo?.[entry.playerId];
     if (!player) return null;
 
     const taken = isTaken(rosterInfo, entry.playerId);
-    const rosteredByName = rosteredBy(rosterInfo, entry.playerId);
-    const isMine = taken && rosteredByName === myDisplayName;
 
     // Ownership is the whole reason this screen is actionable rather than
     // trivia: a faller you own is a sell decision, a riser nobody owns is an
     // add, and a riser on someone else's roster is a buy target. Stated in
     // words rather than a colour, same rule the rank row follows.
-    const ownership = isMine ? 'Yours' : taken ? rosteredByName : 'Free agent';
+    const { kind, label: ownership } = playerOwnership({ rosterInfo, playerId: entry.playerId, myDisplayName });
+    const isMine = kind === 'mine';
 
     return (
         <ListRow
-            as="div"
+            onClick={() => onOpen(entry.playerId)}
             label={`${player.full_name}, ${ownership}, ${entry.changePct > 0 ? 'up' : 'down'} ${Math.abs(
                 Math.round(entry.changePct),
             )} percent`}
             leading={<PlayerAvatar playerId={entry.playerId} name={player.full_name} team={player.team} />}
             name={player.full_name}
             nameTone={taken && !isMine ? 'muted' : 'default'}
+            nameAfter={<SignalTag flag={flag} />}
             flag={isMine ? { text: 'YOU', tone: 'mine' } : undefined}
             meta={
                 <>
@@ -111,12 +115,15 @@ const MoverRow = ({ entry, playerInfo, rosterInfo, myDisplayName, basis }) => {
     );
 };
 
-const MoversPanel = ({ marketSettings, playerInfo, rosterInfo, myDisplayName }) => {
+const MoversPanel = ({ leagueID, marketSettings, playerInfo, rosterInfo, myDisplayName }) => {
     const [response, setResponse] = useState(undefined);
     const [loading, setLoading] = useState(true);
     const [days, setDays] = useState(30);
     const [direction, setDirection] = useState('up');
     const [basis, setBasis] = useState('percent');
+    // Additive: without them the rows simply carry no buy or sell tags.
+    const signals = signalsByPlayerId(useLeagueInsight(fetchLeagueSignals, leagueID).data);
+    const { openPlayer, playerCard } = usePlayerCard({ leagueID, playerInfo, rosterInfo, myDisplayName });
 
     const superflex = usesSuperflexValues(marketSettings);
 
@@ -188,11 +195,14 @@ const MoversPanel = ({ marketSettings, playerInfo, rosterInfo, myDisplayName }) 
                                 rosterInfo={rosterInfo}
                                 myDisplayName={myDisplayName}
                                 basis={basis}
+                                flag={signals[entry.playerId]?.flag}
+                                onOpen={openPlayer}
                             />
                         </li>
                     ))}
                 </ul>
             )}
+            {playerCard}
         </div>
     );
 };
